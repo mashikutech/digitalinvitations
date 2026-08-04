@@ -1,8 +1,8 @@
 import axios from "axios";
 
-const SERVER_URL='https://ecards.mashikutech.co.tz/digitalinvitations';
+//const SERVER_URL='https://ecards.mashikutech.co.tz/digitalinvitations';
 
-//const SERVER_URL='http://192.168.1.242:5002';
+const SERVER_URL='http://10.65.88.77:5002';
 
 //increase timeout to handle sending of invitations messages which can take a while depending on the number of invitations being sent
 const api = axios.create({

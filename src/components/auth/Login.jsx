@@ -49,7 +49,7 @@ const Login = () => {
       localStorage.setItem('token', res.data.token);
       toast.success('Login successful! Redirecting...');
 
-      // ✅ Wait for permissions to be fetched
+      //  Wait for permissions to be fetched
       const latestPermissions = await refreshPermissions();
       const route = getFirstAllowedRoute(latestPermissions);
 

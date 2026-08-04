@@ -110,6 +110,27 @@ const formatLabel = (value) => {
     .join(" ");
 };
 
+const getDeliveryStatusLabel = (guest) => {
+  const channel = String(guest.channel || "").trim();
+  const hasSendingChannel = channel && channel !== "-";
+
+  if (!hasSendingChannel) {
+    return formatLabel(guest.deliveryStatus || guest.status);
+  }
+
+  const channelLabel = formatLabel(channel);
+
+  if (guest.status === "received") {
+    return `Delivered via ${channelLabel}`;
+  }
+
+  if (guest.status === "pending") {
+    return `Sent via ${channelLabel} — awaiting delivery`;
+  }
+
+  return `Sent via ${channelLabel} — not delivered`;
+};
+
 const escapeHtml = (value) =>
   String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -276,7 +297,7 @@ export default function EventReminderGuestList() {
             <td>${escapeHtml(guest.name)}</td>
             <td>${escapeHtml(guest.phone || "-")}</td>
             <td>${escapeHtml(formatLabel(guest.channel))}</td>
-            <td>${escapeHtml(formatLabel(guest.deliveryStatus || guest.status))}</td>
+            <td>${escapeHtml(getDeliveryStatusLabel(guest))}</td>
             <td>${escapeHtml(formatDate(guest.sentAt))}</td>
           </tr>
         `
@@ -748,7 +769,7 @@ export default function EventReminderGuestList() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                           <div>
-                            <p>{formatLabel(guest.deliveryStatus || guest.status)}</p>
+                            <p>{getDeliveryStatusLabel(guest)}</p>
                             {/* {guest.statusText && (
                               <p className="text-xs text-gray-400 mt-1">
                                 {guest.statusText}
