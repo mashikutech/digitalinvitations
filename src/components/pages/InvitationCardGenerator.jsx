@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Rnd } from "react-rnd";
-import * as XLSX from "xlsx";
 import QRCode from "qrcode";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import Layout from "../layout/Layout";
-import axios from "axios";
 import { ToastContainer, toast } from 'react-toastify';
 import api from "../../utils/api";
 
@@ -53,7 +51,6 @@ const fonts = [
 
 const CardDesigner = () => {
   const [image, setImage] = useState(null);
-  const [imageFileType, setImageFileType] = useState(null);
   const [imageSize, setImageSize] = useState({ width: 800, height: 600 });
   const [events, setEvents] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState("");
@@ -108,23 +105,14 @@ const CardDesigner = () => {
     const fetchEvents = async () => {
       setLoadingEvents(true);
       try {
-        const token = localStorage.getItem('token');
-        const response = await api.get('/api/getallevents', {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
+        const response = await api.get('/api/getallevents');
         setEvents(response.data.events || []);
       } catch (error) {
-        const errrormessage=error.response.data.message;
+        const errrormessage = error.response?.data?.message || 'Failed to load events';
          if (error.response && error.response.status === 403) {
-        // Handle unauthorized access, maybe redirect to login
-        //alert('You Need Event Viwer Permission to load events');
-       // console.log('Unauthorized access to event details');
        toast.error(errrormessage)
         return;
       }
-       // console.error('Error fetching events:', error);
        toast.error(errrormessage)
       } finally {
         setLoadingEvents(false);
@@ -137,7 +125,7 @@ const CardDesigner = () => {
    //update page title
     useEffect(()=>{
       document.title="Invitation Template Designer";
-    })
+    }, [])
 
   const updatePlaceholder = (id, updates) => {
     setPlaceholders((prev) =>
@@ -149,10 +137,6 @@ const CardDesigner = () => {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    // Get file type
-    const fileType = file.type.split('/')[1];
-    setImageFileType(fileType);
 
     const img = new Image();
     img.src = URL.createObjectURL(file);
@@ -189,12 +173,7 @@ const CardDesigner = () => {
     }
     
     try {
-      const token = localStorage.getItem('token');
-      const response = await api.get(`/api/events/eventdetails/${eventId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
+      const response = await api.get(`/api/events/eventdetails/${eventId}`);
       
       // Extract guest data from the response
       const guestData = response.data.event.Guests || response.data.guests || [];
@@ -214,11 +193,8 @@ const CardDesigner = () => {
       setPreviewIndex(0);
 
     } catch (error) {
-      const errormessage=error.response.data.message;
+      const errormessage = error.response?.data?.message || 'Failed to load event guests';
       toast.error(errormessage);
-     
-     // console.error('Error fetching event details:', error);
-      //alert('Failed to load event guests');
     }
   };
 
@@ -226,7 +202,7 @@ const CardDesigner = () => {
   const getGuestQrValue = (guest) => guest?.guestCode || "";
 
   // --- Preview Generator ---
-  const generatePreview = async (guestIndex) => {
+  const generatePreview = useCallback(async (guestIndex) => {
     if (!image) return null;
     
     const guest = guests[guestIndex];
@@ -261,8 +237,6 @@ const CardDesigner = () => {
         const qrCanvas = document.createElement("canvas");
         qrCanvas.width = ph.width;
         qrCanvas.height = ph.height;
-        const qrCtx = qrCanvas.getContext("2d");
-        
         // Generate QR code with transparent background
         await QRCode.toCanvas(qrCanvas, qrData, {
           width: ph.width,
@@ -279,7 +253,7 @@ const CardDesigner = () => {
     }
 
     return canvas.toDataURL("image/png");
-  };
+  }, [guests, guestNames, guestTypes, image, imageSize, placeholders]);
 
   // --- Generate Blob for Upload ---
   const generateCardBlob = async (guestIndex) => {
@@ -298,8 +272,6 @@ const CardDesigner = () => {
     setPublishing(true);
     
     try {
-      const token = localStorage.getItem('token');
-      
       for (let i = 0; i < guests.length; i++) {
         const guest = guests[i];
         
@@ -308,33 +280,27 @@ const CardDesigner = () => {
         
         // Create form data for upload
         const formData = new FormData();
-       // Simply remove the imageFileType from filename or keep it consistent
-formData.append('card', blob, `${guest.firstName}_${guest.lastName}_${guest.id}.png`);
+        formData.append('card', blob, `${guest.firstName}_${guest.lastName}_${guest.id}.png`);
         formData.append('eventId', selectedEvent);
         formData.append('guestId', guest.id);
         
         // Upload card to server
-        const response = await api.post(
+        await api.post(
           '/api/events/uploadcard',
           formData,
           {
             headers: {
-              'Authorization': `Bearer ${token}`,
               'Content-Type': 'multipart/form-data'
             }
           }
         );
         
-        //console.log(`Card uploaded for ${guestNames[i]}:`, response.data);
       }
       
-      //alert('All cards published successfully!');
       toast.success('All Cards Uploaded Successfully!')
     } catch (error) {
-      const errormessage=error.response.data.message;
+      const errormessage = error.response?.data?.message || 'Failed to publish cards';
       toast.error(errormessage);
-      //console.error('Error publishing cards:', error);
-      //alert('Failed to publish some cards. Please try again.');
     } finally {
       setPublishing(false);
     }
@@ -354,7 +320,7 @@ formData.append('card', blob, `${guest.firstName}_${guest.lastName}_${guest.id}.
     if (guests.length > 0) {
       generatePreview(previewIndex).then(setPreviewDataUrl);
     }
-  }, [guests, placeholders, previewIndex]);
+  }, [generatePreview, guests.length, previewIndex]);
 
   // --- Navigation ---
   const prevGuest = () => setPreviewIndex(Math.max(previewIndex - 1, 0));
@@ -578,15 +544,20 @@ formData.append('card', blob, `${guest.firstName}_${guest.lastName}_${guest.id}.
                     size={{ width: ph.width, height: ph.height }}
                     position={{ x: ph.x, y: ph.y }}
                     bounds="parent"
-                    onDragStop={(e, d) => updatePlaceholder(ph.id, { x: d.x, y: d.y })}
-                    onResizeStop={(e, direction, ref, delta, position) =>
+                    onDragStop={(...args) => {
+                      const position = args[1];
+                      updatePlaceholder(ph.id, { x: position.x, y: position.y });
+                    }}
+                    onResizeStop={(...args) => {
+                      const ref = args[2];
+                      const position = args[4];
                       updatePlaceholder(ph.id, {
                         x: position.x,
                         y: position.y,
                         width: parseInt(ref.style.width),
                         height: parseInt(ref.style.height),
-                      })
-                    }
+                      });
+                    }}
                     onClick={() => setSelectedId(ph.id)}
                     className="flex items-center justify-center border-2 border-dashed rounded-lg cursor-move"
                     style={{

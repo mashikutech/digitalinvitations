@@ -78,8 +78,11 @@ useEffect(() => {
   title: "Invitations",
   icon: <Send size={20} />,
   children: [
+    ...(canGenerateInvitations ? [{ title: "Add Invited Guests", path: "/invitations/add" }] : []),
     ...(canGenerateInvitations ? [{ title: "Generate Invitations", path: "/invitations/generate" }] : []),
+    ...(canGenerateInvitations ? [{ title: "Generate Invitations Added", path: "/invitations/generate-added" }] : []),
     ...(canSendInvitations ? [{ title: "Send Invitations", path: "/invitations/send" }] : []),
+    ...(canSendInvitations ? [{ title: "Send Invitations Added", path: "/invitations/send-added" }] : []),
     { title: "Send Thank You Message", path: "/invitations/thank-you" }, // Add this new submenu
   ].filter(Boolean),
 }] : []),

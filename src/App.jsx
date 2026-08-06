@@ -17,7 +17,10 @@ import CreateEvent from './components/pages/CreateEvent';
 import EventDetails from './components/pages/EventDetails';
 import EditEvent from './components/pages/EventEdit';
 import InvitationCardGenerator from './components/pages/InvitationCardGenerator';
+import InvitationCardGeneratorForAddedGuests from './components/pages/InvitationCardGeneratorForAddedGuests';
 import SendInvitations from './components/pages/SendInvitations';
+import SendInvitationsForAddedGuests from './components/pages/SendInvitationsForAddedGuests';
+import AddInvited from './components/pages/AddInvited';
 import InvitationStatus from './components/pages/InvitationStatus';
 import CardTemplates from './components/pages/CardTemplate';
 import CreateTemplate from './components/pages/CreateTemplate';
@@ -133,7 +136,10 @@ useEffect(() => {
         <Route path="/editevents/:id/edit" element={<ProtectedRoute><EditEvent /></ProtectedRoute>} />
 
         <Route path="/invitations/generate" element={<ProtectedRoute><InvitationCardGenerator /></ProtectedRoute>} />
+        <Route path="/invitations/generate-added" element={<ProtectedRoute><InvitationCardGeneratorForAddedGuests /></ProtectedRoute>} />
         <Route path="/invitations/send" element={<ProtectedRoute><SendInvitations /></ProtectedRoute>} />
+        <Route path="/invitations/send-added" element={<ProtectedRoute><SendInvitationsForAddedGuests /></ProtectedRoute>} />
+        <Route path="/invitations/add" element={<ProtectedRoute><AddInvited /></ProtectedRoute>} />
         <Route path="/invitations/status" element={<ProtectedRoute><InvitationStatus /></ProtectedRoute>} />
 
         <Route path="/templates" element={<ProtectedRoute><CardTemplates /></ProtectedRoute>} />
