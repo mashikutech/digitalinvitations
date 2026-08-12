@@ -22,6 +22,7 @@ const EventDetails = () => {
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState([]);
   const [updating, setUpdating] = useState(false);
+  const [resendingGuestId, setResendingGuestId] = useState(null);
   
   // New states for scan permissions management
   const [showPermissionModal, setShowPermissionModal] = useState(false);
@@ -70,7 +71,7 @@ const EventDetails = () => {
           }
         });
         setEvent(response.data.event);
-      //  console.log('event Guests',response.data.guests)
+        //console.log('event Guests',response.data.guests)
         setGuests(response.data.event.Guests || response.data.guests || []);
 
        // console.log('event guests',response.data.guests)
@@ -170,6 +171,38 @@ const EventDetails = () => {
     } catch (error) {
       const errormessage=error.response?.data?.message || 'Failed to update call status';
       toast.error(errormessage);
+    }
+  };
+
+  const resendInvitation = async (guest) => {
+    try {
+      setResendingGuestId(guest.id);
+      const token = localStorage.getItem('token');
+      const response = await api.post(
+        `/api/invitations/resend/${guest.id}`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      if (response.data?.guest) {
+        setGuests((currentGuests) =>
+          currentGuests.map((currentGuest) =>
+            currentGuest.id === guest.id
+              ? { ...currentGuest, ...response.data.guest }
+              : currentGuest
+          )
+        );
+      }
+
+      toast.success(response.data?.message || `Invitation resent to ${guest.firstName || 'guest'}`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to resend invitation');
+    } finally {
+      setResendingGuestId(null);
     }
   };
 
@@ -387,11 +420,11 @@ setTimeout(() => {
     const status = guest.rsvpStatus || 'Pending';
     const getStatusStyles = () => {
       switch (status.toLowerCase()) {
-        case 'Accepted':
+        case 'accepted':
           return 'bg-green-100 text-green-800';
-        case 'Declined':
+        case 'declined':
           return 'bg-red-100 text-red-800';
-        case 'Pending':
+        case 'pending':
           return 'bg-yellow-100 text-yellow-800';
         default:
           return 'bg-gray-100 text-gray-800';
@@ -400,6 +433,31 @@ setTimeout(() => {
 
     return (
       <span className={`px-1.5 py-0.5 rounded-full text-xs font-medium capitalize ${getStatusStyles()}`}>
+        {status}
+      </span>
+    );
+  };
+
+  const renderGuestChannel = (guest) => (
+    <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+      {guest.channel || 'N/A'}
+    </span>
+  );
+
+  const renderGuestStatus = (guest) => {
+    const status = guest.status || 'N/A';
+    const normalizedStatus = status.toLowerCase();
+    const statusStyles =
+      normalizedStatus === 'delivered' || normalizedStatus === 'sent'
+        ? 'bg-green-100 text-green-800'
+        : normalizedStatus === 'failed' || normalizedStatus === 'undelivered'
+          ? 'bg-red-100 text-red-800'
+          : normalizedStatus === 'pending' || normalizedStatus === 'queued'
+            ? 'bg-yellow-100 text-yellow-800'
+            : 'bg-gray-100 text-gray-800';
+
+    return (
+      <span className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${statusStyles}`}>
         {status}
       </span>
     );
@@ -463,7 +521,8 @@ setTimeout(() => {
         return (
           <>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Invitation</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
           </>
         );
       
@@ -471,7 +530,8 @@ setTimeout(() => {
         return (
           <>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Invitation</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Call Status</th>
           </>
         );
@@ -480,7 +540,8 @@ setTimeout(() => {
         return (
           <>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Invitation</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Reminder 1</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Call Status</th>
           </>
@@ -490,7 +551,8 @@ setTimeout(() => {
         return (
           <>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Invitation</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Reminder 1</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Reminder 2</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Call Status</th>
@@ -501,6 +563,7 @@ setTimeout(() => {
         return (
           <>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
+            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
           </>
         );
@@ -524,10 +587,10 @@ setTimeout(() => {
               {renderRSVPStatus(guest)}
             </td>
             <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.invitationSmsSent || guest.smsSent, // fallback to old field
-                guest.invitationWhatsappSent
-              )}
+              {renderGuestChannel(guest)}
+            </td>
+            <td className="py-2 px-2">
+              {renderGuestStatus(guest)}
             </td>
           </>
         );
@@ -539,10 +602,10 @@ setTimeout(() => {
               {renderRSVPStatus(guest)}
             </td>
             <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.invitationSmsSent || guest.smsSent,
-                guest.invitationWhatsappSent
-              )}
+              {renderGuestChannel(guest)}
+            </td>
+            <td className="py-2 px-2">
+              {renderGuestStatus(guest)}
             </td>
             <td className="py-2 px-2">
               {renderCallActionButtons(guest, 'callStatus')}
@@ -557,10 +620,10 @@ setTimeout(() => {
               {renderRSVPStatus(guest)}
             </td>
             <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.invitationSmsSent || guest.smsSent,
-                guest.invitationWhatsappSent
-              )}
+              {renderGuestChannel(guest)}
+            </td>
+            <td className="py-2 px-2">
+              {renderGuestStatus(guest)}
             </td>
             <td className="py-2 px-2">
               {renderChannelStatus(
@@ -581,10 +644,10 @@ setTimeout(() => {
               {renderRSVPStatus(guest)}
             </td>
             <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.invitationSmsSent || guest.smsSent,
-                guest.invitationWhatsappSent
-              )}
+              {renderGuestChannel(guest)}
+            </td>
+            <td className="py-2 px-2">
+              {renderGuestStatus(guest)}
             </td>
             <td className="py-2 px-2">
               {renderChannelStatus(
@@ -611,9 +674,10 @@ setTimeout(() => {
               {renderRSVPStatus(guest)}
             </td>
             <td className="py-2 px-2">
-              <span className={`px-1.5 py-0.5 rounded-full text-xs ${guest.rsvpStatus === 'Accepted' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                {guest.rsvpStatus || 'Pending'}
-              </span>
+              {renderGuestChannel(guest)}
+            </td>
+            <td className="py-2 px-2">
+              {renderGuestStatus(guest)}
             </td>
           </>
         );
@@ -640,30 +704,29 @@ setTimeout(() => {
 
     switch (packageName) {
       case "Basic":
-        return ["RSVP Status", "Invitation"];
+        return ["RSVP Status", "Channel", "Status"];
       case "Standard":
-        return ["RSVP Status", "Invitation", "Call Status"];
+        return ["RSVP Status", "Channel", "Status", "Call Status"];
       case "Pro":
-        return ["RSVP Status", "Invitation", "Reminder 1", "Call Status"];
+        return ["RSVP Status", "Channel", "Status", "Reminder 1", "Call Status"];
       case "Elite":
         return [
           "RSVP Status",
-          "Invitation",
+          "Channel",
+          "Status",
           "Reminder 1",
           "Reminder 2",
           "Call Status",
         ];
       default:
-        return ["RSVP Status", "Status"];
+        return ["RSVP Status", "Channel", "Status"];
     }
   };
 
   const getPdfStatusValues = (guest) => {
     const packageName = event?.packagename || "Basic";
-    const invitationStatus = getChannelStatusLabel(
-      guest.invitationSmsSent || guest.smsSent,
-      guest.invitationWhatsappSent
-    );
+    const channel = guest.channel || "N/A";
+    const deliveryStatus = guest.status || "N/A";
     const reminder1Status = getChannelStatusLabel(
       guest.reminder1SmsSent || guest.Remainder1Sent,
       guest.reminder1WhatsappSent
@@ -676,21 +739,22 @@ setTimeout(() => {
 
     switch (packageName) {
       case "Basic":
-        return [rsvpStatus, invitationStatus];
+        return [rsvpStatus, channel, deliveryStatus];
       case "Standard":
-        return [rsvpStatus, invitationStatus, getCallStatusLabel(guest)];
+        return [rsvpStatus, channel, deliveryStatus, getCallStatusLabel(guest)];
       case "Pro":
-        return [rsvpStatus, invitationStatus, reminder1Status, getCallStatusLabel(guest)];
+        return [rsvpStatus, channel, deliveryStatus, reminder1Status, getCallStatusLabel(guest)];
       case "Elite":
         return [
           rsvpStatus,
-          invitationStatus,
+          channel,
+          deliveryStatus,
           reminder1Status,
           reminder2Status,
           getCallStatusLabel(guest),
         ];
       default:
-        return [rsvpStatus, rsvpStatus];
+        return [rsvpStatus, channel, deliveryStatus];
     }
   };
 
@@ -1500,11 +1564,12 @@ setTimeout(() => {
                             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Guest Code</th>
                             <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Type</th>
                             {renderStatusColumns()}
+                            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Action</th>
                           </tr>
                         </thead>
                         <tbody>
                           {currentGuests.map((guest, index) => (
-                            <tr key={index} className="border-b border-gray-100 hover:bg-gray-100">
+                            <tr key={guest.id} className="border-b border-gray-100 hover:bg-gray-100">
                               <td className="py-2 px-2 text-gray-700 text-sm">{(currentPage - 1) * itemsPerPage + index + 1}</td>
                               <td className="py-2 px-2 text-gray-700 text-sm">{guest.firstName || 'N/A'}</td>
                               <td className="py-2 px-2 text-gray-700 text-sm">{guest.lastName || 'N/A'}</td>
@@ -1512,6 +1577,16 @@ setTimeout(() => {
                               <td className="py-2 px-2 text-gray-700 text-sm">{guest.guestCode || 'N/A'}</td>
                               <td className="py-2 px-2 text-gray-700 text-sm capitalize">{guest.type || 'N/A'}</td>
                               {renderStatusCells(guest)}
+                              <td className="py-2 px-2">
+                                <button
+                                  type="button"
+                                  onClick={() => resendInvitation(guest)}
+                                  disabled={resendingGuestId !== null}
+                                  className="whitespace-nowrap rounded bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {resendingGuestId === guest.id ? 'Resending...' : 'Resend Invitation'}
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
