@@ -21,6 +21,7 @@ const EventDetails = () => {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [guests, setGuests] = useState([]);
+  const [guestSearch, setGuestSearch] = useState('');
   const [updating, setUpdating] = useState(false);
   const [resendingGuestId, setResendingGuestId] = useState(null);
   
@@ -234,11 +235,20 @@ const EventDetails = () => {
     }
   };
 
+  const normalizedGuestSearch = guestSearch.trim().toLowerCase();
+  const filteredGuests = guests.filter((guest) => {
+    if (!normalizedGuestSearch) return true;
+
+    return [guest.firstName, guest.lastName, guest.phone].some((value) =>
+      String(value || '').toLowerCase().includes(normalizedGuestSearch)
+    );
+  });
+
   // Pagination logic
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
-  const currentGuests = guests.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(guests.length / itemsPerPage);
+  const currentGuests = filteredGuests.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(filteredGuests.length / itemsPerPage);
 
   // Change page
   const paginate = (pageNumber) => setCurrentPage(pageNumber);
@@ -1553,6 +1563,33 @@ setTimeout(() => {
                 <h3 className="text-md font-semibold text-gray-800 mb-3">Guest List ({event.totalGuests} guests)</h3>
                 {guests.length > 0 ? (
                   <>
+                    <div className="mb-3">
+                      <label htmlFor="guest-search" className="mb-1 block text-sm font-medium text-gray-700">
+                        Search guests
+                      </label>
+                      <div className="relative max-w-md">
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path fillRule="evenodd" d="M9 3a6 6 0 104.472 10.002l3.263 3.263a1 1 0 001.414-1.414l-3.263-3.263A6 6 0 009 3zm-4 6a4 4 0 118 0 4 4 0 01-8 0z" clipRule="evenodd" />
+                        </svg>
+                        <input
+                          id="guest-search"
+                          type="search"
+                          value={guestSearch}
+                          onChange={(event) => {
+                            setGuestSearch(event.target.value);
+                            setCurrentPage(1);
+                          }}
+                          placeholder="First name, last name, or phone number"
+                          className="w-full rounded border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                        />
+                      </div>
+                    </div>
                     <div className="bg-gray-50 rounded p-3 overflow-x-auto">
                       <table className="w-full min-w-full">
                         <thead>
@@ -1589,6 +1626,13 @@ setTimeout(() => {
                               </td>
                             </tr>
                           ))}
+                          {filteredGuests.length === 0 && (
+                            <tr>
+                              <td colSpan="20" className="py-8 text-center text-sm text-gray-500">
+                                No guests match “{guestSearch.trim()}”.
+                              </td>
+                            </tr>
+                          )}
                         </tbody>
                       </table>
                     </div>
@@ -1597,7 +1641,7 @@ setTimeout(() => {
                     {totalPages > 1 && (
                       <div className="flex flex-col sm:flex-row justify-between items-center mt-3 space-y-2 sm:space-y-0">
                         <div className="text-xs text-gray-700">
-                          Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, guests.length)} of {guests.length} Records
+                          Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredGuests.length)} of {filteredGuests.length} Records
                         </div>
                         <div className="flex space-x-1">
                           <button

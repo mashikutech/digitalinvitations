@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Layout from '../layout/Layout';
-import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { usePermissions } from '../../context/PermissionContext';
-import { hasPermission } from '../../utils/Permission';
 import api from "../../utils/api";
 
 const CheckInLogs = () => {
@@ -12,20 +9,13 @@ const CheckInLogs = () => {
   const [filteredEvents, setFilteredEvents] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [stats, setStats] = useState({
-      totalEvents: 0,
-      activeEvents: 0,
-      completeEvents: 0,
-      events: []
-    });
 
-    const [hasAccess, setHasAccess] = useState(null); // <-- NEW
+  const [hasAccess, setHasAccess] = useState(null);
 
      //update page title
-      useEffect(()=>{
-        document.title="Check In Logs";
-      })
+  useEffect(() => {
+    document.title = "Check In Logs";
+  }, []);
 
     
 
@@ -39,27 +29,17 @@ const CheckInLogs = () => {
       Authorization: `Bearer ${token}`, // 👈 send token here
     },
   }); 
-   const { totalEvents, activeEvents, completeEvents, events } = res.data;
-       // console.log(res.data);
-
-        setStats({
-          totalEvents,
-          activeEvents,
-          completeEvents,
-          events
-        });
+        const { events } = res.data;
         setEvents(events);
-        //console.log(res.data);
         setFilteredEvents(events);
         setHasAccess(true);
       } catch (error) {
         if(error.response && error.response.status === 403) {
           setHasAccess(false);}
-      //  console.error('Failed to fetch events:', error);
       }
     };
     fetchEvents();
-  }, [navigate]);
+  }, []);
 
   // 🔒 Handle redirect cleanly before rendering page content
   useEffect(() => {
@@ -82,20 +62,15 @@ const CheckInLogs = () => {
   }, [searchTerm, events]);
 
   const handleEventSelect = async (event) => {
-    setIsLoading(true);
     try {
       const res = await api.get(`/api/events/checkins/${event.id}`,{
         headers: {
           Authorization: `Bearer ${localStorage.getItem("token")}`, //  send token here
         },
-      }); //  fetch check-ins
-
-   // console.log(res.data);
+      });
       setSelectedEvent({ ...event, checkIns: res.data });
-    } catch (error) {
-      //console.error('Failed to fetch check-ins:', error);
-    } finally {
-      setIsLoading(false);
+    } catch {
+      // Keep the event list visible when check-ins cannot be loaded.
     }
   };
 
@@ -109,19 +84,12 @@ const CheckInLogs = () => {
     return new Date(dateString).toLocaleDateString(undefined, options);
   };
 
-  const formatTime = (timestamp) => {
-    const options = { hour: '2-digit', minute: '2-digit' };
-    return new Date(timestamp).toLocaleTimeString(undefined, options);
-  };
-
   if (selectedEvent) {
     return (
       <EventCheckInDetail 
         event={selectedEvent} 
         onBack={handleBackToEvents}
         formatDate={formatDate}
-        formatTime={formatTime}
-        isLoading={isLoading}
       />
     );
   }
@@ -226,17 +194,16 @@ const EventCard = ({ event, onSelect, formatDate }) => {
 );
 };
 
-const EventCheckInDetail = ({ event, onBack, formatDate, formatTime, isLoading }) => {
-  if (isLoading  ) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex flex-col justify-center items-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500"></div>
-        <p className="mt-4 text-lg text-gray-600">Loading check-in data...</p>
-      </div>
-    );
-  }
+const EventCheckInDetail = ({ event, onBack, formatDate }) => {
+  const [guestSearch, setGuestSearch] = useState('');
+  const normalizedGuestSearch = guestSearch.trim().toLowerCase();
+  const filteredCheckIns = event.checkIns.filter((log) => {
+    if (!normalizedGuestSearch) return true;
 
-  
+    return [log.firstName, log.lastName, log.phone].some((value) =>
+      String(value || '').toLowerCase().includes(normalizedGuestSearch)
+    );
+  });
 
   return (
   <Layout>
@@ -293,15 +260,33 @@ const EventCheckInDetail = ({ event, onBack, formatDate, formatTime, isLoading }
           <div className="px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-blue-50">
             <h3 className="text-lg font-bold text-gray-800">Check-in Logs</h3>
             <p className="text-sm text-gray-600 mt-0.5">All recorded check-ins for this event</p>
+            <div className="relative mt-3 max-w-md">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path fillRule="evenodd" d="M9 3a6 6 0 104.472 10.002l3.263 3.263a1 1 0 001.414-1.414l-3.263-3.263A6 6 0 009 3zm-4 6a4 4 0 118 0 4 4 0 01-8 0z" clipRule="evenodd" />
+              </svg>
+              <input
+                type="search"
+                value={guestSearch}
+                onChange={(searchEvent) => setGuestSearch(searchEvent.target.value)}
+                placeholder="First name, last name, or phone number"
+                aria-label="Search check-in logs"
+                className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
           </div>
           
-          {event.checkIns.length > 0 ? (
+          {filteredCheckIns.length > 0 ? (
             <ul className="divide-y divide-gray-100">
-              {event.checkIns.map(log => (
+              {filteredCheckIns.map(log => (
                 <CheckInLogCard 
                   key={log.id} 
                   log={log} 
-                  formatTime={formatTime}
                 />
               ))}
             </ul>
@@ -312,8 +297,14 @@ const EventCheckInDetail = ({ event, onBack, formatDate, formatTime, isLoading }
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
               </div>
-              <h3 className="text-base font-semibold text-gray-900">No check-ins recorded</h3>
-              <p className="text-sm text-gray-500 mt-1">Check-ins will appear here once guests start arriving</p>
+              <h3 className="text-base font-semibold text-gray-900">
+                {event.checkIns.length > 0 ? 'No matching check-ins' : 'No check-ins recorded'}
+              </h3>
+              <p className="text-sm text-gray-500 mt-1">
+                {event.checkIns.length > 0
+                  ? `No guests match “${guestSearch.trim()}”.`
+                  : 'Check-ins will appear here once guests start arriving'}
+              </p>
             </div>
           )}
         </div>
@@ -323,7 +314,7 @@ const EventCheckInDetail = ({ event, onBack, formatDate, formatTime, isLoading }
 );
 };
 
-const CheckInLogCard = ({ log, formatTime }) => {
+const CheckInLogCard = ({ log }) => {
   // Compute status message
   let statusMessage = '';
   if (log.type === 'single') {
@@ -350,14 +341,18 @@ const CheckInLogCard = ({ log, formatTime }) => {
             </span>
           </div>
           <div className="ml-4">
-            <div className="text-sm font-medium text-gray-900">{log.firstName + " " + log.lastName}</div>
+            <div className="text-sm font-medium text-gray-900">
+              {[log.firstName, log.lastName].filter(Boolean).join(' ')}
+            </div>
             <div className="text-sm text-gray-500">{log.phone}</div>
             <div className="text-xs text-gray-500">Guest Code: {log.guestCode || 'N/A'}</div>
           </div>
         </div>
         <div className="text-right">
           <div className="text-sm font-medium text-gray-900">{new Date(log.scannedAt).toLocaleString()}</div>
-          <div className="text-sm text-gray-500">Scanned by: {log.scannedByUser.firstName+" "+log.scannedByUser.lastName}</div>
+          <div className="text-sm text-gray-500">
+            Scanned by: {[log.scannedByUser.firstName, log.scannedByUser.lastName].filter(Boolean).join(' ')}
+          </div>
         </div>
       </div>
       
