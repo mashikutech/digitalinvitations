@@ -322,14 +322,50 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
           
           {filteredCheckIns.length > 0 ? (
             <>
-              <ul className="divide-y divide-gray-100">
-                {currentCheckIns.map(log => (
-                  <CheckInLogCard
-                    key={log.id}
-                    log={log}
-                  />
-                ))}
-              </ul>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200 text-sm">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Guest Name</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Guest Code</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Phone Number</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Scanned By</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Scanned At</th>
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Scans Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 bg-white">
+                    {currentCheckIns.map((log) => {
+                      const guestName = [log.firstName, log.lastName].filter(Boolean).join(' ');
+                      const scannedBy = [
+                        log.scannedByUser?.firstName,
+                        log.scannedByUser?.lastName
+                      ].filter(Boolean).join(' ');
+
+                      return (
+                        <tr key={log.id} className="transition-colors hover:bg-blue-50/50">
+                          <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-900">{guestName || 'N/A'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">{log.guestCode || 'N/A'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">{log.phone || 'N/A'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">{scannedBy || 'N/A'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">
+                            {log.scannedAt ? new Date(log.scannedAt).toLocaleString() : 'N/A'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              log.remainednumberofscans === 0
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-yellow-100 text-yellow-800'
+                            }`}>
+                              {log.remainednumberofscans ?? 'N/A'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
               {totalPages > 1 && (
                 <div className="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-5 py-4 sm:flex-row">
@@ -402,66 +438,5 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
   </Layout>
 );
 };
-
-const CheckInLogCard = ({ log }) => {
-  // Compute status message
-  let statusMessage = '';
-  if (log.type === 'single') {
-    statusMessage = log.remainednumberofscans === 0 ? '✅ Completed' : '⏳ Not yet scanned';
-  } else if (log.type === 'double') {
-    if (log.remainednumberofscans === 1) {
-      statusMessage = '🔁 1 scan remaining';
-    } else if (log.remainednumberofscans === 0) {
-      statusMessage = '✅ Completed';
-    } else {
-      statusMessage = `⏳ ${log.remainednumberofscans} scans remaining`;
-    }
-  } else {
-    statusMessage = 'Unknown guest type';
-  }
-
-  return (
-    <li className="px-4 py-4 sm:px-6 hover:bg-gray-50 transition-colors duration-150 border border-gray-100 rounded-md">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-          <div className="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
-            <span className="text-blue-800 font-medium">
-              {log.firstName.split(' ').map(n => n[0]).join('')}
-            </span>
-          </div>
-          <div className="ml-4">
-            <div className="text-sm font-medium text-gray-900">
-              {[log.firstName, log.lastName].filter(Boolean).join(' ')}
-            </div>
-            <div className="text-sm text-gray-500">{log.phone}</div>
-            <div className="text-xs text-gray-500">Guest Code: {log.guestCode || 'N/A'}</div>
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="text-sm font-medium text-gray-900">{new Date(log.scannedAt).toLocaleString()}</div>
-          <div className="text-sm text-gray-500">
-            Scanned by: {[log.scannedByUser.firstName, log.scannedByUser.lastName].filter(Boolean).join(' ')}
-          </div>
-        </div>
-      </div>
-      
-      <div className="mt-2 flex justify-between items-center">
-        <span className="text-xs text-gray-500">Type: {log.type.charAt(0).toUpperCase()+log.type.slice(1)}</span>
-        <span
-          className={`text-xs font-medium px-2 py-1 rounded-full ${
-            statusMessage.includes('Completed')
-              ? 'bg-green-100 text-green-800'
-              : statusMessage.includes('remaining')
-              ? 'bg-yellow-100 text-yellow-800'
-              : 'bg-gray-100 text-gray-800'
-          }`}
-        >
-          {statusMessage}
-        </span>
-      </div>
-    </li>
-  );
-};
-
 
 export default CheckInLogs;
