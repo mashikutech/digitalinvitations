@@ -196,6 +196,8 @@ const EventCard = ({ event, onSelect, formatDate }) => {
 
 const EventCheckInDetail = ({ event, onBack, formatDate }) => {
   const [guestSearch, setGuestSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
   const normalizedGuestSearch = guestSearch.trim().toLowerCase();
   const filteredCheckIns = event.checkIns.filter((log) => {
     if (!normalizedGuestSearch) return true;
@@ -204,6 +206,40 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
       String(value || '').toLowerCase().includes(normalizedGuestSearch)
     );
   });
+  const totalPages = Math.ceil(filteredCheckIns.length / itemsPerPage);
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentCheckIns = filteredCheckIns.slice(indexOfFirstItem, indexOfLastItem);
+
+  const getPageNumbers = () => {
+    const pageNumbers = [];
+    const maxVisiblePages = 6;
+
+    if (totalPages <= maxVisiblePages) {
+      for (let page = 1; page <= totalPages; page += 1) {
+        pageNumbers.push(page);
+      }
+      return pageNumbers;
+    }
+
+    pageNumbers.push(1);
+    let startPage = Math.max(2, currentPage - 2);
+    let endPage = Math.min(totalPages - 1, currentPage + 2);
+
+    if (currentPage <= 3) endPage = maxVisiblePages - 1;
+    if (currentPage >= totalPages - 2) startPage = totalPages - (maxVisiblePages - 2);
+    if (startPage > 2) pageNumbers.push('...');
+
+    for (let page = startPage; page <= endPage; page += 1) {
+      pageNumbers.push(page);
+    }
+
+    if (endPage < totalPages - 1) pageNumbers.push('...');
+    pageNumbers.push(totalPages);
+    return pageNumbers;
+  };
+
+  const pageNumbers = getPageNumbers();
 
   return (
   <Layout>
@@ -273,7 +309,10 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
               <input
                 type="search"
                 value={guestSearch}
-                onChange={(searchEvent) => setGuestSearch(searchEvent.target.value)}
+                onChange={(searchEvent) => {
+                  setGuestSearch(searchEvent.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="First name, last name, or phone number"
                 aria-label="Search check-in logs"
                 className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
@@ -282,14 +321,64 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
           </div>
           
           {filteredCheckIns.length > 0 ? (
-            <ul className="divide-y divide-gray-100">
-              {filteredCheckIns.map(log => (
-                <CheckInLogCard 
-                  key={log.id} 
-                  log={log} 
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-gray-100">
+                {currentCheckIns.map(log => (
+                  <CheckInLogCard
+                    key={log.id}
+                    log={log}
+                  />
+                ))}
+              </ul>
+
+              {totalPages > 1 && (
+                <div className="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-5 py-4 sm:flex-row">
+                  <p className="text-xs text-gray-700">
+                    Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredCheckIns.length)} of {filteredCheckIns.length} records
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((page) => page - 1)}
+                      disabled={currentPage === 1}
+                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Previous
+                    </button>
+
+                    {pageNumbers.map((page, index) =>
+                      page === '...' ? (
+                        <span key={`ellipsis-${index}`} className="px-2 py-1 text-xs text-gray-500">
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={`rounded px-2 py-1 text-xs ${
+                            currentPage === page
+                              ? 'bg-blue-600 text-white'
+                              : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage((page) => page + 1)}
+                      disabled={currentPage === totalPages}
+                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           ) : (
             <div className="text-center py-10">
               <div className="mx-auto h-16 w-16 bg-blue-100 rounded-full flex items-center justify-center mb-3">
