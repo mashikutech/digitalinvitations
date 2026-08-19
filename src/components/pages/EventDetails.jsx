@@ -24,6 +24,7 @@ const EventDetails = () => {
   const [guestSearch, setGuestSearch] = useState('');
   const [updating, setUpdating] = useState(false);
   const [resendingGuestId, setResendingGuestId] = useState(null);
+  const [downloadingGuestId, setDownloadingGuestId] = useState(null);
   
   // New states for scan permissions management
   const [showPermissionModal, setShowPermissionModal] = useState(false);
@@ -204,6 +205,40 @@ const EventDetails = () => {
       toast.error(error.response?.data?.message || 'Failed to resend invitation');
     } finally {
       setResendingGuestId(null);
+    }
+  };
+
+  const downloadInvitationCard = async (guest) => {
+    try {
+      setDownloadingGuestId(guest.id);
+      const token = localStorage.getItem('token');
+      const response = await api.get(`/api/events/downloadcard/${guest.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        responseType: 'blob'
+      });
+
+      const contentDisposition = response.headers['content-disposition'];
+      const encodedFilename = contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const plainFilename = contentDisposition?.match(/filename="?([^";]+)"?/i)?.[1];
+      const fallbackName = `${guest.firstName || 'guest'}_${guest.lastName || guest.id}_invitation.png`;
+      const filename = encodedFilename
+        ? decodeURIComponent(encodedFilename)
+        : plainFilename || fallbackName;
+      const downloadUrl = URL.createObjectURL(response.data);
+      const downloadLink = document.createElement('a');
+
+      downloadLink.href = downloadUrl;
+      downloadLink.download = filename;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to download invitation card');
+    } finally {
+      setDownloadingGuestId(null);
     }
   };
 
@@ -1615,14 +1650,29 @@ setTimeout(() => {
                               <td className="py-2 px-2 text-gray-700 text-sm capitalize">{guest.type || 'N/A'}</td>
                               {renderStatusCells(guest)}
                               <td className="py-2 px-2">
-                                <button
-                                  type="button"
-                                  onClick={() => resendInvitation(guest)}
-                                  disabled={resendingGuestId !== null}
-                                  className="whitespace-nowrap rounded bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  {resendingGuestId === guest.id ? 'Resending...' : 'Resend Invitation'}
-                                </button>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => resendInvitation(guest)}
+                                    disabled={resendingGuestId !== null}
+                                    className="whitespace-nowrap rounded bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    {resendingGuestId === guest.id ? 'Resending...' : 'Resend Invitation'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadInvitationCard(guest)}
+                                    disabled={downloadingGuestId === guest.id}
+                                    title="Download invitation card"
+                                    aria-label={`Download invitation card for ${guest.firstName || 'guest'}`}
+                                    className="rounded p-1.5 text-blue-600 transition hover:bg-blue-100 hover:text-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    <Download
+                                      size={18}
+                                      className={downloadingGuestId === guest.id ? 'animate-pulse' : ''}
+                                    />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           ))}
