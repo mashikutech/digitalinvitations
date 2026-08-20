@@ -809,6 +809,29 @@ setTimeout(() => {
       return;
     }
 
+    const sortedGuests = [...guests].sort((firstGuest, secondGuest) => {
+      const firstNameComparison = String(firstGuest.firstName || "").localeCompare(
+        String(secondGuest.firstName || ""),
+        undefined,
+        { sensitivity: "base" }
+      );
+
+      if (firstNameComparison !== 0) return firstNameComparison;
+
+      return String(firstGuest.lastName || "").localeCompare(
+        String(secondGuest.lastName || ""),
+        undefined,
+        { sensitivity: "base" }
+      );
+    });
+    const singleInvitationCount = guests.filter(
+      (guest) => String(guest.type || "").trim().toLowerCase() === "single"
+    ).length;
+    const doubleInvitationCount = guests.filter(
+      (guest) => String(guest.type || "").trim().toLowerCase() === "double"
+    ).length;
+    const totalGuestCount = singleInvitationCount + doubleInvitationCount * 2;
+
     const generatedAt = new Date().toLocaleString("en-US", {
       month: "short",
       day: "numeric",
@@ -839,7 +862,7 @@ setTimeout(() => {
     const statusHeaders = statusColumns
       .map((column) => `<th>${escapeHtml(column)}</th>`)
       .join("");
-    const rows = guests
+    const rows = sortedGuests
       .map((guest, index) => {
         const statusCells = getPdfStatusValues(guest)
           .map((value) => `<td>${escapeHtml(value || "-")}</td>`)
@@ -947,7 +970,7 @@ setTimeout(() => {
             .summary {
               display: grid;
               gap: 10px;
-              grid-template-columns: repeat(4, 1fr);
+              grid-template-columns: repeat(3, 1fr);
               margin-bottom: 18px;
             }
             .summary-card {
@@ -1071,7 +1094,15 @@ setTimeout(() => {
           <div class="summary">
             <div class="summary-card">
               <div class="summary-label">Total Guests</div>
-              <div class="summary-value">${guests.length}</div>
+              <div class="summary-value">${totalGuestCount}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Single Invitations</div>
+              <div class="summary-value">${singleInvitationCount}</div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Double Invitations</div>
+              <div class="summary-value">${doubleInvitationCount}</div>
             </div>
             <div class="summary-card">
               <div class="summary-label">Accepted</div>
