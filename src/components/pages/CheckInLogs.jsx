@@ -2,6 +2,16 @@ import React, { useState, useEffect } from 'react';
 import Layout from '../layout/Layout';
 import { useNavigate } from 'react-router-dom';
 import api from "../../utils/api";
+import { Download } from 'lucide-react';
+import { toast } from 'react-toastify';
+
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 
 const CheckInLogs = () => {
   const navigate=useNavigate();
@@ -211,6 +221,113 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentCheckIns = filteredCheckIns.slice(indexOfFirstItem, indexOfLastItem);
 
+  const handleExportPdf = () => {
+    if (event.checkIns.length === 0) {
+      toast.error('There are no checked-in guests to export');
+      return;
+    }
+
+    const generatedAt = new Date().toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const eventDate = event.eventDate
+      ? new Date(event.eventDate).toLocaleDateString('en-US', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
+      : 'N/A';
+    const rows = event.checkIns
+      .map((log, index) => {
+        const guestName = [log.firstName, log.lastName].filter(Boolean).join(' ') || 'N/A';
+        const scannedBy = [
+          log.scannedByUser?.firstName,
+          log.scannedByUser?.lastName,
+        ].filter(Boolean).join(' ') || 'N/A';
+        const scannedAt = log.scannedAt
+          ? new Date(log.scannedAt).toLocaleString()
+          : 'N/A';
+
+        return `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHtml(guestName)}</td>
+            <td>${escapeHtml(log.guestCode || 'N/A')}</td>
+            <td>${escapeHtml(log.phone || 'N/A')}</td>
+            <td>${escapeHtml(scannedBy)}</td>
+            <td>${escapeHtml(scannedAt)}</td>
+            <td>${escapeHtml(log.remainednumberofscans ?? 'N/A')}</td>
+          </tr>
+        `;
+      })
+      .join('');
+    const reportWindow = window.open('', '_blank', 'width=1100,height=800');
+
+    if (!reportWindow) {
+      toast.error('Please allow pop-ups to export the PDF');
+      return;
+    }
+
+    reportWindow.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>${escapeHtml(event.eventName)} - Check-in Report</title>
+          <style>
+            @page { size: A4 landscape; margin: 14mm; }
+            * { box-sizing: border-box; }
+            body { color: #111827; font-family: Arial, sans-serif; margin: 0; }
+            .header { border-bottom: 2px solid #2563eb; display: flex; justify-content: space-between; margin-bottom: 18px; padding-bottom: 12px; }
+            h1 { font-size: 22px; margin: 0 0 6px; }
+            .event-name { color: #1d4ed8; font-size: 16px; font-weight: 700; }
+            .meta { color: #4b5563; font-size: 11px; line-height: 1.6; text-align: right; }
+            .details { border: 1px solid #d1d5db; border-radius: 8px; display: grid; gap: 12px; grid-template-columns: repeat(3, 1fr); margin-bottom: 16px; padding: 12px; }
+            .label { color: #6b7280; font-size: 10px; margin-bottom: 3px; text-transform: uppercase; }
+            .value { font-size: 13px; font-weight: 600; }
+            table { border-collapse: collapse; font-size: 10px; width: 100%; }
+            th, td { border: 1px solid #d1d5db; padding: 7px; text-align: left; vertical-align: top; }
+            th { background: #eff6ff; color: #1e3a8a; font-size: 9px; text-transform: uppercase; }
+            tr:nth-child(even) td { background: #f9fafb; }
+            .footer { border-top: 1px solid #d1d5db; color: #6b7280; font-size: 10px; margin-top: 18px; padding-top: 10px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <h1>Checked-in Guests Report</h1>
+              <div class="event-name">${escapeHtml(event.eventName)}</div>
+            </div>
+            <div class="meta">
+              <div><strong>Generated:</strong> ${escapeHtml(generatedAt)}</div>
+              <div><strong>Checked-in guests:</strong> ${event.checkIns.length}</div>
+            </div>
+          </div>
+          <div class="details">
+            <div><div class="label">Event date</div><div class="value">${escapeHtml(eventDate)}</div></div>
+            <div><div class="label">Location</div><div class="value">${escapeHtml(event.location || 'N/A')}</div></div>
+            <div><div class="label">Total invited guests</div><div class="value">${escapeHtml(event.totalGuests ?? 'N/A')}</div></div>
+          </div>
+          <table>
+            <thead><tr><th>#</th><th>Guest Name</th><th>Guest Code</th><th>Phone Number</th><th>Scanned By</th><th>Scanned At</th><th>Scans Remaining</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <div class="footer">Checked-in guest report for ${escapeHtml(event.eventName)}</div>
+          <script>
+            window.onload = function () {
+              setTimeout(function () { window.print(); }, 250);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    reportWindow.document.close();
+  };
+
   const getPageNumbers = () => {
     const pageNumbers = [];
     const maxVisiblePages = 6;
@@ -245,15 +362,26 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
   <Layout>
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 py-6 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
-        <button 
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <button
           onClick={onBack}
-          className="flex items-center text-blue-600 hover:text-blue-800 font-medium mb-6 transition-colors duration-200"
+          className="flex items-center text-blue-600 hover:text-blue-800 font-medium transition-colors duration-200"
         >
           <svg className="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
             <path fillRule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 1.414L7.414 9H15a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clipRule="evenodd" />
           </svg>
           Back to Events
         </button>
+        <button
+          type="button"
+          onClick={handleExportPdf}
+          disabled={event.checkIns.length === 0}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          Export checked-in guests PDF
+        </button>
+        </div>
 
         {/* Event Header */}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 overflow-hidden shadow-lg rounded-xl mb-6">
@@ -285,7 +413,9 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
             <div className="px-4 py-4 sm:p-5">
               <dt className="text-sm font-medium text-purple-600 truncate">Check-in Rate</dt>
               <dd className="mt-1 text-2xl font-bold text-gray-900">
-                {Math.round((event.scannedGuestsCount / event.totalGuests) * 100)}%
+                {event.totalGuests
+                  ? Math.round((event.scannedGuestsCount / event.totalGuests) * 100)
+                  : 0}%
               </dd>
             </div>
           </div>
