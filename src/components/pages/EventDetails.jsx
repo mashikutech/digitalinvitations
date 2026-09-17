@@ -5,7 +5,7 @@ import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
 import { ToastContainer, toast } from 'react-toastify';
 import api from "../../utils/api";
-import { Download } from 'lucide-react';
+import { Check, Download, LoaderCircle, Send, X } from 'lucide-react';
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -24,6 +24,7 @@ const EventDetails = () => {
   const [guestSearch, setGuestSearch] = useState('');
   const [updating, setUpdating] = useState(false);
   const [resendingGuestId, setResendingGuestId] = useState(null);
+  const [updatingRsvp, setUpdatingRsvp] = useState(null);
   const [downloadingGuestId, setDownloadingGuestId] = useState(null);
   
   // New states for scan permissions management
@@ -205,6 +206,30 @@ const EventDetails = () => {
       toast.error(error.response?.data?.message || 'Failed to resend invitation');
     } finally {
       setResendingGuestId(null);
+    }
+  };
+
+  const updateRsvpStatus = async (guest, status) => {
+    if (updatingRsvp !== null || guest.rsvpStatus === status) return;
+
+    setUpdatingRsvp({ guestId: guest.id, status });
+    try {
+      const response = await api.put(
+        `/api/events/${id}/guests/${guest.id}/status`,
+        { field: 'rsvpStatus', value: status }
+      );
+      setGuests((currentGuests) =>
+        currentGuests.map((currentGuest) =>
+          currentGuest.id === guest.id
+            ? { ...currentGuest, ...response.data?.guest, rsvpStatus: status }
+            : currentGuest
+        )
+      );
+      toast.success(response.data?.message || `RSVP marked as ${status.toLowerCase()}`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update RSVP status');
+    } finally {
+      setUpdatingRsvp(null);
     }
   };
 
@@ -1681,14 +1706,38 @@ setTimeout(() => {
                               <td className="py-2 px-2 text-gray-700 text-sm capitalize">{guest.type || 'N/A'}</td>
                               {renderStatusCells(guest)}
                               <td className="py-2 px-2">
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1">
                                   <button
                                     type="button"
                                     onClick={() => resendInvitation(guest)}
                                     disabled={resendingGuestId !== null}
-                                    className="whitespace-nowrap rounded bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    title="Resend invitation"
+                                    aria-label={`Resend invitation to ${guest.firstName || 'guest'}`}
+                                    className="rounded p-1.5 text-blue-600 transition hover:bg-blue-100 hover:text-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
                                   >
-                                    {resendingGuestId === guest.id ? 'Resending...' : 'Resend Invitation'}
+                                    {resendingGuestId === guest.id ? <LoaderCircle size={18} className="animate-spin" /> : <Send size={18} />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateRsvpStatus(guest, 'Accepted')}
+                                    disabled={updatingRsvp !== null || guest.rsvpStatus === 'Accepted'}
+                                    title="Mark RSVP as accepted"
+                                    aria-label={`Mark ${guest.firstName || 'guest'} as accepted`}
+                                    aria-pressed={guest.rsvpStatus === 'Accepted'}
+                                    className={`rounded p-1.5 transition disabled:cursor-not-allowed ${guest.rsvpStatus === 'Accepted' ? 'bg-green-600 text-white' : 'text-green-700 hover:bg-green-100'} ${updatingRsvp !== null && updatingRsvp.guestId !== guest.id ? 'opacity-50' : ''}`}
+                                  >
+                                    {updatingRsvp?.guestId === guest.id && updatingRsvp.status === 'Accepted' ? <LoaderCircle size={18} className="animate-spin" /> : <Check size={18} />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateRsvpStatus(guest, 'Declined')}
+                                    disabled={updatingRsvp !== null || guest.rsvpStatus === 'Declined'}
+                                    title="Mark RSVP as declined"
+                                    aria-label={`Mark ${guest.firstName || 'guest'} as declined`}
+                                    aria-pressed={guest.rsvpStatus === 'Declined'}
+                                    className={`rounded p-1.5 transition disabled:cursor-not-allowed ${guest.rsvpStatus === 'Declined' ? 'bg-red-600 text-white' : 'text-red-700 hover:bg-red-100'} ${updatingRsvp !== null && updatingRsvp.guestId !== guest.id ? 'opacity-50' : ''}`}
+                                  >
+                                    {updatingRsvp?.guestId === guest.id && updatingRsvp.status === 'Declined' ? <LoaderCircle size={18} className="animate-spin" /> : <X size={18} />}
                                   </button>
                                   <button
                                     type="button"

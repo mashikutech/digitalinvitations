@@ -17,7 +17,8 @@ import {
   LogOut,
   ChevronRight,
   HandCoins,
-  BellRing
+  BellRing,
+  MessageSquareText
 } from "lucide-react";
 
 const Sidebar = ({ isExpanded, setIsExpanded }) => {
@@ -96,6 +97,12 @@ useEffect(() => {
     { title: "View Reminders", path: "/reminders/view" },
   ],
 },
+
+  {
+    title: "Messages",
+    icon: <MessageSquareText size={20} />,
+    path: "/messages",
+  },
 
   // QR Check-in
   ...(canViewQRCheckIn ? [{

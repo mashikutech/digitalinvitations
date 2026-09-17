@@ -11,6 +11,7 @@ const routeTitles = {
   "/invitations/generate": "Generate Invitation Card",
   "/invitations/send": "Send Invitations",
   "/invitations/status": "Invitations Status",
+  "/messages": "Messages",
   "/qr/logs": "QR Code Check-In Logs",
   "/reports/events": "Event Reports",
   "/users": "All Users",
