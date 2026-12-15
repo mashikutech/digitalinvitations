@@ -1,460 +1,242 @@
-import { clearSession } from "../../utils/session";
-import React, { useState, useEffect } from 'react';
-
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowUpRight, CalendarDays, CalendarCheck, CircleCheck, CircleX,
+  RefreshCw, Wallet, ArrowRight,
+} from 'lucide-react';
 import Layout from '../layout/Layout';
-import { useNavigate } from 'react-router-dom';
-import api from "../../utils/api";
+import { usePermissions } from '../../context/PermissionContext';
+import { hasPermission } from '../../utils/Permission';
+import { clearSession } from '../../utils/session';
+import api from '../../utils/api';
 
-const Dashboard = () => {
-  const navigate = useNavigate();
-  const [stats, setStats] = useState({
-    totalEvents: 0,
-    activeEvents: 0,
-    completedEvents: {
-      week: 0,
-      month: 0,
-      year: 0
-    },
-    completionRate: 0,
-    totalRevenue: 0,
-    pendingPayments: 0,
-    cancellationRate: 0,
-    notDealtEvents: 0
-  });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [recentActivity, setRecentActivity] = useState([]);
-  const [hasAccess, setHasAccess] = useState(null);
+const currency = new Intl.NumberFormat('en-TZ', {
+  style: 'currency', currency: 'TZS', maximumFractionDigits: 2, minimumFractionDigits: 0,
+});
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric',
+});
 
-  const isDatePast = (dateString) => {
-    const eventDate = new Date(dateString);
-    const currentDate = new Date();
-    eventDate.setHours(0, 0, 0, 0);
-    currentDate.setHours(0, 0, 0, 0);
-    return eventDate < currentDate;
-  };
+const badges = {
+  Upcoming: 'bg-blue-50 text-blue-700',
+  Completed: 'bg-teal-50 text-teal-800',
+  Cancelled: 'bg-rose-50 text-rose-700',
+  'Not dealt': 'bg-amber-50 text-amber-800',
+  Inactive: 'bg-slate-100 text-slate-600',
+};
 
-  const isDateFuture = (dateString) => {
-    const eventDate = new Date(dateString);
-    const currentDate = new Date();
-    eventDate.setHours(0, 0, 0, 0);
-    currentDate.setHours(0, 0, 0, 0);
-    return eventDate > currentDate;
-  };
+function eventStatus(event) {
+  if (event.cancelled) return 'Cancelled';
+  if (event.completed) return 'Completed';
+  if (!event.active) return 'Inactive';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return event.eventDate && new Date(event.eventDate + 'T00:00:00') < today
+    ? 'Not dealt' : 'Upcoming';
+}
 
-  const isDateToday = (dateString) => {
-    const eventDate = new Date(dateString);
-    const currentDate = new Date();
-    eventDate.setHours(0, 0, 0, 0);
-    currentDate.setHours(0, 0, 0, 0);
-    return eventDate.getTime() === currentDate.getTime();
-  };
+function Overview({ stats }) {
+  const metrics = [
+    ['Total events', stats.totalEvents, <CalendarDays size={18} aria-hidden="true" />, 'text-blue-700 bg-blue-50'],
+    ['Active events', stats.activeEvents, <CalendarCheck size={18} aria-hidden="true" />, 'text-indigo-700 bg-indigo-50'],
+    ['Completion rate', stats.completionRate + '%', <CircleCheck size={18} aria-hidden="true" />, 'text-teal-700 bg-teal-50'],
+    ['Cancellation rate', stats.cancellationRate + '%', <CircleX size={18} aria-hidden="true" />, 'text-rose-700 bg-rose-50'],
+  ];
+  const revenue = Number(stats.totalRevenue);
+  const pending = Number(stats.pendingPayments);
+  const total = revenue + pending;
+  const completed = stats.completedEvents;
+  const maximum = Math.max(1, completed.week, completed.month, completed.year);
 
-  const fetchDashboardData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const token = localStorage.getItem('token');
-      if (!token) {
-        navigate('/login');
-        return;
-      }
-
-      // Fetch dashboard statistics
-      const statsResponse = await api.get('/api/dashboard', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      
-      if(statsResponse.data.message==='Invalid token'){
-        clearSession();
-        navigate('/login');
-        return;
-      }
-
-      if (statsResponse.data.success) {
-        setStats(statsResponse.data);
-      } 
-
-      // Fetch recent activity
-      const activityResponse = await api.get('/api/dashboard/recent-activity', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-
-      if (activityResponse.data.success) {
-        const activities = activityResponse.data.data;
-        setRecentActivity(activities);
-
-        // Calculate not dealt events count from recent activity
-        const notDealtCount = activities.filter(activity => 
-          activity.active && 
-          !activity.completed && 
-          !activity.cancelled && 
-          isDatePast(activity.eventDate)
-        ).length;
-
-        // Calculate proper active events count (upcoming events)
-        const properActiveCount = activities.filter(activity => 
-          activity.active && 
-          !activity.completed && 
-          !activity.cancelled && 
-          (isDateFuture(activity.eventDate) || isDateToday(activity.eventDate))
-        ).length;
-
-        // Update stats with calculated counts
-        setStats(prevStats => ({
-          ...prevStats,
-          notDealtEvents: notDealtCount,
-          activeEvents: properActiveCount // Override with proper count
-        }));
-      }
-      setHasAccess(true);
-
-    } catch (err) {
-      if(err.response?.data?.canAccess === false){
-        setHasAccess(false);
-        return;
-      }
-      
-      // Set error message but continue to render UI
-      if (err.code === 'ECONNABORTED') {
-        setError('Request timed out. Some data may not be available.');
-      } else if (!err.response) {
-        setError('Unable to connect to server. Displaying cached or default data.');
-      } else if (err.response?.status >= 500) {
-        setError('Server error. Some features may be limited.');
-      } else {
-        setError('Failed to load dashboard data. Some information may be outdated.');
-      }
-      
-      // Log error for debugging
-      //console.error('Dashboard fetch error:', err);
-      
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    document.title = "Dashboard - eCards";
-    fetchDashboardData();
-  }, [navigate]);
-
-  useEffect(() => {
-    if (hasAccess === false) {
-      navigate("/403", { replace: true });
-    }
-  }, [hasAccess, navigate]);
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
-  const getStatusFromFlags = (activity) => {
-    if (activity.active && !activity.completed && !activity.cancelled && isDatePast(activity.eventDate)) {
-      return 'Not Dealt';
-    }
-    if (activity.active && !activity.completed && !activity.cancelled && 
-        (isDateFuture(activity.eventDate) || isDateToday(activity.eventDate))) {
-      return 'Upcoming';
-    }
-    if (activity.cancelled) return 'Cancelled';
-    if (activity.completed) return 'Completed';
-    if (activity.active) return 'Upcoming';
-    return 'Inactive';
-  };
-
-  const getStatusBadge = (status) => {
-    switch (status.toLowerCase()) {
-      case 'upcoming':
-        return 'px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full';
-      case 'completed':
-        return 'px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full';
-      case 'cancelled':
-        return 'px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full';
-      case 'not dealt':
-        return 'px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded-full';
-      case 'inactive':
-      default:
-        return 'px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded-full';
-    }
-  };
-
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'TZS'
-    }).format(amount);
-  };
-
-  if (loading || hasAccess === null) {
-    return (
-      <Layout>
-        <div className="min-h-screen bg-gray-50 p-4 md:p-6 flex items-center justify-center">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading dashboard data...</p>
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {metrics.map(([label, value, icon, color]) => (
+          <div key={label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <dt className="flex flex-wrap-reverse items-center justify-between gap-2 text-sm font-medium text-slate-600">
+              {label}
+              <span className={`hidden rounded-lg p-2 sm:block ${color}`}>{icon}</span>
+            </dt>
+            <dd className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{value}</dd>
           </div>
-        </div>
-      </Layout>
-    );
-  }
+        ))}
+      </dl>
 
-  if (!hasAccess) {
-    return null;
-  }
+      <div className="grid gap-4 lg:grid-cols-5">
+        <section className="flex flex-col justify-between gap-5 rounded-xl bg-slate-900 p-5 text-white shadow-sm sm:p-6 lg:col-span-3">
+          <h2 className="flex items-center gap-2 font-semibold"><Wallet size={19} className="text-teal-300" /> Revenue overview</h2>
+          <dl className="flex flex-wrap gap-x-10 gap-y-4">
+            {[[ 'Total revenue', revenue, 'bg-teal-400' ], [ 'Pending payments', pending, 'bg-amber-300' ]].map(([label, amount, color]) => (
+              <div key={label} className="min-w-0">
+                <dt className="flex items-center gap-2 text-sm text-slate-300">
+                  <span className={`size-2 rounded-full ${color}`} />{label}
+                </dt>
+                <dd className="mt-1 text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{currency.format(amount)}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className={`h-2 overflow-hidden rounded-full ${total ? 'bg-amber-300' : 'bg-slate-700'}`} aria-hidden="true">
+            <div className="h-full bg-teal-400" style={{ width: total ? (revenue / total) * 100 + '%' : 0 }} />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-2">
+          <h2 className="font-semibold">Completed events</h2>
+          <dl className="mt-5 space-y-4">
+            {['week', 'month', 'year'].map(period => (
+              <div key={period} className="grid grid-cols-[5rem_1fr_auto] items-center gap-3 text-sm">
+                <dt className="text-slate-600">This {period}</dt>
+                <dd className="col-span-2 flex items-center gap-3 font-semibold">
+                  <div aria-hidden="true" className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-blue-600" style={{ width: completed[period] / maximum * 100 + '%' }} />
+                  </div>
+                  <span className="min-w-7 text-right">{completed[period]}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function RecentEvents({ events }) {
+  const { permissions } = usePermissions();
+  const canView = hasPermission(permissions, 'event_view');
+  const [filter, setFilter] = useState('All');
+  const rows = events.map(event => ({ ...event, status: eventStatus(event) }));
+  const visible = rows.filter(row => filter === 'All' || row.status === filter);
+
+  return (
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
+        <h2 className="font-semibold">Recent invitations</h2>
+        {canView && (
+          <Link to="/events" className="flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:underline">
+            View all events <ArrowRight size={16} />
+          </Link>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-6">
+          {['All', 'Upcoming', 'Not dealt'].map(label => (
+            <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 aria-pressed:bg-blue-600 aria-pressed:text-white">
+              {label} ({label === 'All' ? rows.length : rows.filter(row => row.status === label).length})
+            </button>
+          ))}
+        </div>
+      )}
+      {visible.length ? (
+        <div className="overflow-x-auto">
+          <table aria-label="Recent invitations" className="w-full text-left text-sm">
+            <thead className="border-y border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+              <tr>
+                <th className="px-4 py-3 sm:px-6">Event</th>
+                <th className="hidden px-4 py-3 md:table-cell">Event date</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="hidden px-6 py-3 text-right sm:table-cell">Revenue</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {visible.map(({ id, eventName, eventDate, status, revenue }) => {
+                const date = eventDate ? dateFormat.format(new Date(eventDate + 'T00:00:00')) : 'No date';
+                const amount = currency.format(revenue);
+                return (
+                  <tr key={id} className="hover:bg-slate-50">
+                    <td className="px-4 py-4 font-medium [overflow-wrap:anywhere] sm:px-6">
+                      {canView ? (
+                        <Link to={`/viewevents/${id}`} className="group hover:text-blue-700">
+                          {eventName} <ArrowUpRight size={14} className="inline text-slate-400 group-hover:text-blue-700" />
+                        </Link>
+                      ) : eventName}
+                      <div className="mt-1 text-xs font-normal text-slate-500 md:hidden">{date}</div>
+                      <div className="mt-1 text-xs sm:hidden">{amount}</div>
+                    </td>
+                    <td className="hidden whitespace-nowrap px-4 py-4 text-slate-600 md:table-cell">{date}</td>
+                    <td className="px-3 py-4">
+                      <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${badges[status]}`}>{status}</span>
+                    </td>
+                    <td className="hidden whitespace-nowrap px-6 py-4 text-right font-medium sm:table-cell">{amount}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="border-t border-slate-100 px-4 py-10 text-center text-sm text-slate-500">
+          {rows.length ? 'No recent invitations match this filter.' : 'No recent invitations yet.'}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const [stats, setStats] = useState(null);
+  const [events, setEvents] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    document.title = 'Dashboard - eCards';
+    const controller = new AbortController();
+    const token = localStorage.getItem('token');
+    const options = { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal };
+
+    async function load() {
+      if (!token) return navigate('/login', { replace: true });
+      setLoading(true);
+      setError('');
+      try {
+        const summary = await api.get('/api/dashboard', options);
+        if (controller.signal.aborted) return;
+        if (summary.data.message === 'Invalid token') {
+          clearSession();
+          return navigate('/login', { replace: true });
+        }
+        if (!summary.data.success) throw new Error();
+        setStats(summary.data);
+        const activity = await api.get('/api/dashboard/recent-activity', options);
+        if (!activity.data.success) throw new Error();
+        if (!controller.signal.aborted) setEvents(activity.data.data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        if (err.response?.data?.canAccess === false || err.response?.status === 403) {
+          return navigate('/403', { replace: true });
+        }
+        setError('Could not update the dashboard. Use Refresh to try again.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, [navigate, refresh]);
 
   return (
     <Layout>
-      <div className="min-h-screen bg-gray-50 p-3 md:p-4">
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-6">
-            <h1 className="text-xl md:text-2xl font-bold text-gray-800">Event Dashboard</h1>
-            <p className="text-gray-600 text-sm mt-1">Overview of your digital invitation events</p>
+      <div className="mx-auto max-w-7xl space-y-5 py-3 text-slate-900 tabular-nums sm:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Event overview</h1>
+            <p className="mt-1 text-sm text-slate-500">{dateFormat.format(new Date())}</p>
           </div>
-
-          {error && (
-            <div className="mb-4 bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <svg className="w-5 h-5 text-yellow-500 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div>
-                    <span className="text-yellow-700 text-sm font-medium">Notice</span>
-                    <p className="text-yellow-600 text-sm">{error}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={fetchDashboardData}
-                  className="text-xs text-blue-600 hover:text-blue-800 font-medium ml-2"
-                >
-                  Refresh
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
-            <div className="bg-white rounded-lg shadow p-4 border-l-4 border-blue-500">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-gray-500 text-xs font-medium">Total Events</h3>
-                  <p className="text-xl font-bold text-gray-800 mt-1">{stats.totalEvents}</p>
-                </div>
-                <div className="bg-blue-100 p-2 rounded">
-                  <svg className="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">All events created</p>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-4 border-l-4 border-yellow-500">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-gray-500 text-xs font-medium">Upcoming Events</h3>
-                  <p className="text-xl font-bold text-gray-800 mt-1">{stats.activeEvents}</p>
-                </div>
-                <div className="bg-yellow-100 p-2 rounded">
-                  <svg className="w-5 h-5 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">Scheduled for future/today</p>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-4 border-l-4 border-orange-500">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-gray-500 text-xs font-medium">Not Dealt</h3>
-                  <p className="text-xl font-bold text-gray-800 mt-1">{stats.notDealtEvents}</p>
-                </div>
-                <div className="bg-orange-100 p-2 rounded">
-                  <svg className="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">Past due, not completed</p>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-4 border-l-4 border-green-500">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-gray-500 text-xs font-medium">Completion Rate</h3>
-                  <p className="text-xl font-bold text-gray-800 mt-1">{stats.completionRate}%</p>
-                </div>
-                <div className="bg-green-100 p-2 rounded">
-                  <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">Events successfully completed</p>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-4 border-l-4 border-red-500">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-gray-500 text-xs font-medium">Cancellation Rate</h3>
-                  <p className="text-xl font-bold text-gray-800 mt-1">{stats.cancellationRate}%</p>
-                </div>
-                <div className="bg-red-100 p-2 rounded">
-                  <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">Events cancelled by users</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-            <div className="lg:col-span-2 bg-white rounded-lg shadow p-4">
-              <h3 className="text-base font-semibold text-gray-800 mb-3">Revenue Overview</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="bg-blue-50 p-3 rounded">
-                  <div className="flex items-center">
-                    <div className="bg-blue-100 p-1.5 rounded mr-2">
-                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-600">Total Revenue</p>
-                      <p className="text-lg font-bold text-gray-800">{formatCurrency(stats.totalRevenue)}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="bg-yellow-50 p-3 rounded">
-                  <div className="flex items-center">
-                    <div className="bg-yellow-100 p-1.5 rounded mr-2">
-                      <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-600">Pending Payments</p>
-                      <p className="text-lg font-bold text-gray-800">{formatCurrency(stats.pendingPayments)}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 bg-gray-100 h-3 rounded-full overflow-hidden">
-                <div 
-                  className="bg-green-500 h-full rounded-full" 
-                  style={{ 
-                    width: `${stats.totalRevenue + stats.pendingPayments > 0 
-                      ? (stats.totalRevenue / (stats.totalRevenue + stats.pendingPayments)) * 100 
-                      : 0}%` 
-                  }}
-                ></div>
-              </div>
-              <div className="flex justify-between mt-1 text-xs text-gray-600">
-                <span>Collected</span>
-                <span>Pending</span>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow p-4">
-              <h3 className="text-base font-semibold text-gray-800 mb-3">Completed Events</h3>
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 text-sm">This Week</span>
-                  <span className="font-bold text-gray-800 text-sm">{stats.completedEvents.week}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 text-sm">This Month</span>
-                  <span className="font-bold text-gray-800 text-sm">{stats.completedEvents.month}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 text-sm">This Year</span>
-                  <span className="font-bold text-gray-800 text-sm">{stats.completedEvents.year}</span>
-                </div>
-              </div>
-              <div className="mt-4 bg-gray-200 h-2 rounded-full overflow-hidden">
-                <div className="flex h-full">
-                  <div 
-                    className="bg-blue-500" 
-                    style={{ 
-                      width: `${stats.completedEvents.month > 0 
-                        ? (stats.completedEvents.week / stats.completedEvents.month) * 100 
-                        : 0}%` 
-                    }}
-                  ></div>
-                  <div 
-                    className="bg-green-500" 
-                    style={{ 
-                      width: `${stats.completedEvents.month > 0 
-                        ? ((stats.completedEvents.month - stats.completedEvents.week) / stats.completedEvents.month) * 100 
-                        : 0}%` 
-                    }}
-                  ></div>
-                </div>
-              </div>
-              <div className="flex justify-between mt-1 text-xs text-gray-600">
-                <span>Week</span>
-                <span>Month</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow p-4">
-            <h3 className="text-base font-semibold text-gray-800 mb-3">Recent Activity</h3>
-            {recentActivity.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px]">
-                  <thead>
-                    <tr className="text-left text-gray-600 border-b border-gray-200">
-                      <th className="pb-2 text-xs font-medium uppercase tracking-wide">Event</th>
-                      <th className="pb-2 text-xs font-medium uppercase tracking-wide">Date</th>
-                      <th className="pb-2 text-xs font-medium uppercase tracking-wide">Status</th>
-                      <th className="pb-2 text-xs font-medium uppercase tracking-wide">Revenue</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200">
-                    {recentActivity.map((activity) => {
-                      const status = getStatusFromFlags(activity);
-                      return (
-                        <tr key={activity.id} className="hover:bg-gray-50">
-                          <td className="py-2 text-sm">{activity.eventName}</td>
-                          <td className="py-2 text-sm">{formatDate(activity.eventDate)}</td>
-                          <td className="py-2">
-                            <span className={getStatusBadge(status)}>
-                              {status}
-                            </span>
-                          </td>
-                          <td className="py-2 text-sm font-medium">{formatCurrency(activity.revenue)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center py-6 text-gray-500">
-                <svg className="w-10 h-10 mx-auto text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <p className="mt-2 text-sm">No recent activity found</p>
-              </div>
-            )}
-          </div>
+          <button disabled={loading} onClick={() => setRefresh(value => value + 1)}
+            className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium shadow-sm hover:bg-slate-50 disabled:opacity-60">
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
+          </button>
         </div>
+        {error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</p>}
+        {loading && !stats && <p role="status" className="py-16 text-center text-sm text-slate-500">Loading dashboard…</p>}
+        {stats && <Overview stats={stats} />}
+        {events && <RecentEvents events={events} />}
       </div>
     </Layout>
   );
-};
-
-export default Dashboard;
+}

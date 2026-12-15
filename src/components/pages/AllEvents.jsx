@@ -1,444 +1,173 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from "react-router-dom";
-
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CalendarDays, MapPin, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { toast } from 'react-toastify';
 import Layout from '../layout/Layout';
 import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
-import { ToastContainer, toast } from 'react-toastify';
-import api from "../../utils/api";
+import api from '../../utils/api';
 
-const EventManager = () => {
+const filters = ['All events', 'Upcoming', 'Not Dealt', 'Completed', 'Cancelled'];
+const badges = {
+  Upcoming: 'bg-blue-50 text-blue-700',
+  Completed: 'bg-teal-50 text-teal-800',
+  Cancelled: 'bg-rose-50 text-rose-700',
+  'Not Dealt': 'bg-amber-50 text-amber-800',
+  Inactive: 'bg-slate-100 text-slate-600',
+};
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric',
+});
+
+function getStatus(event, today) {
+  if (event.cancelled) return 'Cancelled';
+  if (event.completed) return 'Completed';
+  if (!event.active) return 'Inactive';
+  return event.eventDate && new Date(event.eventDate + 'T00:00:00') >= today
+    ? 'Upcoming' : 'Not Dealt';
+}
+
+export default function EventManager() {
   const navigate = useNavigate();
-  
-  const [stats, setStats] = useState({
-    totalEvents: 0,
-    activeEvents: 0,
-    completeEvents: 0,
-    cancelledEvents: 0,
-    notDealtEvents: 0,
-    events: []
-  });
-
-  const [filter, setFilter] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [hasAccess, setHasAccess] = useState(null);
-
-  // Dealing with permissions
   const { permissions } = usePermissions();
-  const canDeleteEvent = hasPermission(permissions, 'event_delete');
-  const canEditEvent = hasPermission(permissions, 'event_edit');
-  const canViewEvent = hasPermission(permissions, 'event_view');
-  const canAddEvent = hasPermission(permissions, 'event_add');
-
-  // Check if a date is in the past
-  const isDatePast = (dateString) => {
-    const eventDate = new Date(dateString);
-    const currentDate = new Date();
-    eventDate.setHours(0, 0, 0, 0);
-    currentDate.setHours(0, 0, 0, 0);
-    return eventDate < currentDate;
-  };
-
-  // Check if a date is in the future or today
-  const isDateFutureOrToday = (dateString) => {
-    const eventDate = new Date(dateString);
-    const currentDate = new Date();
-    eventDate.setHours(0, 0, 0, 0);
-    currentDate.setHours(0, 0, 0, 0);
-    return eventDate >= currentDate;
-  };
-
-  // Determine event status based on flags and date
-  const getEventStatus = (event) => {
-    if (event.cancelled) return 'cancelled';
-    if (event.completed) return 'completed';
-    
-    if (event.active) {
-      if (isDateFutureOrToday(event.eventDate)) {
-        return 'upcoming';
-      } else {
-        return 'notDealt';
-      }
-    }
-    
-    return 'past';
-  };
+  const canAdd = hasPermission(permissions, 'event_add');
+  const canView = hasPermission(permissions, 'event_view');
+  const canEdit = hasPermission(permissions, 'event_edit');
+  const canDelete = hasPermission(permissions, 'event_delete');
+  const [events, setEvents] = useState(null);
+  const [filter, setFilter] = useState('All events');
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    document.title = "All Events - eCards";
-    const fetchEvents = async () => {
-      try {
-        setLoading(true);
-        const token = localStorage.getItem("token");
-        const res = await api.get("/api/getallevents", {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const { totalEvents,  events, cancelledEvents } = res.data;
+    document.title = 'All Events - eCards';
+    const controller = new AbortController();
+    api.get('/api/getallevents', {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      signal: controller.signal,
+    }).then(({ data }) => setEvents(data.events)).catch(err => {
+      if (controller.signal.aborted) return;
+      if (err.response?.status === 403) navigate('/403', { replace: true });
+      else setError(true);
+    });
+    return () => controller.abort();
+  }, [navigate, retry]);
 
-        const eventsWithStatus = events.map(event => ({
-          ...event,
-          status: getEventStatus(event)
-        }));
-
-        const upcomingCount = eventsWithStatus.filter(event => event.status === 'upcoming').length;
-        const notDealtCount = eventsWithStatus.filter(event => event.status === 'notDealt').length;
-        const pastCount = eventsWithStatus.filter(event => event.status === 'past').length;
-       // const completedCount = eventsWithStatus.filter(event => event.status === 'completed').length;
-
-        setStats({
-          totalEvents,
-          activeEvents: upcomingCount,
-          completeEvents: pastCount,
-          cancelledEvents,
-          notDealtEvents: notDealtCount,
-          events: eventsWithStatus
-        });
-        setHasAccess(true);
-      } catch (err) {
-        if (err.response && err.response.status === 403) {
-          setHasAccess(false);
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchEvents();
-  }, [navigate]);
-
-  useEffect(() => {
-    if (hasAccess === false) {
-      navigate("/403", { replace: true });
+  async function deleteEvent({ id, eventName }) {
+    if (!window.confirm(`Are you sure you want to delete “${eventName}”?`)) return;
+    try {
+      const response = await api.delete(`/api/events/delete/${id}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      });
+      setEvents(current => current.filter(event => event.id !== id));
+      toast.success(response.data.message || 'Event deleted');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not delete the event.');
     }
-  }, [hasAccess, navigate]);
-
-  const deleteEvent = async (id) => {
-    if (window.confirm("Are you sure you want to delete this event?")) {
-      try {
-        const token = localStorage.getItem("token");
-        const response = await api.delete(`/api/events/delete/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setStats(prev => ({
-          ...prev,
-          events: prev.events.filter(event => event.id !== id)
-        }));
-        toast.success(response.data.message)
-      } catch (err) {
-        let errormessage;
-        if (err.response && err.response.data && err.response.data.message) {
-          errormessage = err.response.data.message;
-        } else {
-          errormessage = 'Unknown Error Occurred';
-        }
-        toast.error(errormessage)
-      }
-    }
-  };
-
-  const filteredEvents = (stats.events || []).filter(event => {
-    let statusMatch = true;
-    if (filter === 'upcoming') statusMatch = event.status === 'upcoming';
-    if (filter === 'past') statusMatch = event.status === 'past';
-    if (filter === 'cancelled') statusMatch = event.status === 'cancelled';
-    if (filter === 'notDealt') statusMatch = event.status === 'notDealt';
-    
-    const nameMatch = event.eventName?.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    return statusMatch && nameMatch;
-  });
-
-  const handleViewEvent = (eventId) => navigate(`/viewevents/${eventId}`);
-  
-  const handleEditEvent = (eventId, status) => {
-    if (status === 'cancelled') {
-      alert("Cancelled events cannot be edited");
-      return;
-    }
-    if (status === 'completed') {
-      alert("Completed events cannot be edited");
-      return;
-    }
-    if (status === 'notDealt') {
-      alert("Not dealt events cannot be edited. Please update the event status first.");
-      return;
-    }
-    navigate(`/editevents/${eventId}/edit`);
   }
 
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'upcoming':
-        return 'bg-green-100 text-green-800';
-      case 'completed':
-        return 'bg-blue-100 text-blue-800';
-      case 'cancelled':
-        return 'bg-red-100 text-red-800';
-      case 'notDealt':
-        return 'bg-orange-100 text-orange-800';
-      case 'past':
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getStatusText = (status) => {
-    switch (status) {
-      case 'upcoming':
-        return 'Upcoming';
-      case 'completed':
-        return 'Completed';
-      case 'cancelled':
-        return 'Cancelled';
-      case 'notDealt':
-        return 'Not Dealt';
-      case 'past':
-        return 'Past';
-      default:
-        return 'Unknown';
-    }
-  };
-
-  if (loading || hasAccess === null) {
-    return (
-      <Layout>
-        <div className="min-h-screen bg-gray-50 p-4 md:p-6 flex items-center justify-center">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading Events....</p>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
-  if (!hasAccess) {
-    return null;
-  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const query = search.trim().toLowerCase();
+  const matches = (events || [])
+    .filter(event => [event.eventName, event.location].some(value =>
+      String(value || '').toLowerCase().includes(query)))
+    .map(event => ({ ...event, status: getStatus(event, today) }));
+  const visible = matches.filter(event => filter === 'All events' || event.status === filter);
 
   return (
     <Layout>
-      <div className="min-h-screen p-4 md:p-8">
-        <ToastContainer position="top-right" autoClose={3000} />
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <header className="mb-6 text-center">
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-800 mb-4">Event Manager</h1>
-            <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto">
-              Manage all your events in one place. Create, edit, and track your events with ease.
-            </p>
-          </header>
+      <div className="mx-auto max-w-7xl py-3 text-slate-900 sm:py-6">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Events</h1>
+            <p className="mt-1 text-sm text-slate-600">Manage invitations and track guest arrivals.</p>
+          </div>
+          {canAdd && (
+            <Link to="/events/create" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
+              <Plus size={17} /> Create event
+            </Link>
+          )}
+        </header>
 
-          {/* Stats and Actions - FIXED SECTION */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 md:p-6 mb-6">
-            {/* Stats Section - Updated layout for mobile */}
-            <div className="mb-4 md:mb-0">
-              <div className="flex flex-wrap gap-2 md:gap-3">
-                <div className="flex items-center bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm">
-                  <svg className="w-3 h-3 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
-                    <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7-1.274 5.057-5.542 7-8.268-2.943-9.542-7zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd"/>
-                  </svg>
-                  <span className="font-semibold">{stats.totalEvents || 0} Total</span>
-                </div>
-                <div className="flex items-center bg-green-50 text-green-700 px-3 py-2 rounded-lg text-sm">
-                  <svg className="w-3 h-3 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd"/>
-                  </svg>
-                  <span className="font-semibold">{stats.activeEvents || 0} Upcoming</span>
-                </div>
-                <div className="flex items-center bg-orange-50 text-orange-700 px-3 py-2 rounded-lg text-sm">
-                  <svg className="w-3 h-3 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-1-8a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1z" clipRule="evenodd"/>
-                  </svg>
-                  <span className="font-semibold">{stats.notDealtEvents || 0} Not Dealt</span>
-                </div>
-                <div className="flex items-center bg-gray-50 text-gray-700 px-3 py-2 rounded-lg text-sm">
-                  <svg className="w-3 h-3 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd"/>
-                  </svg>
-                  <span className="font-semibold">{stats.completeEvents || 0} Past</span>
-                </div>
-                <div className="flex items-center bg-red-50 text-red-700 px-3 py-2 rounded-lg text-sm">
-                  <svg className="w-3 h-3 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd"/>
-                  </svg>
-                  <span className="font-semibold">{stats.cancelledEvents || 0} Cancelled</span>
-                </div>
-              </div>
+        <section aria-label="Event list" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-4 sm:px-6">
+            <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+              {filters.map(label => (
+                <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}
+                  className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-200 aria-pressed:bg-blue-600 aria-pressed:text-white">
+                  {label}
+                  {events && <span className="tabular-nums">{label === 'All events' ? matches.length : matches.filter(event => event.status === label).length}</span>}
+                </button>
+              ))}
             </div>
-
-            {/* Controls Section - Updated with responsive flex layout */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-4 md:mt-4">
-              <div className="flex flex-1 gap-2">
-                <select 
-                  className="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-1 min-w-0"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                >
-                  <option value="all">All Events</option>
-                  <option value="upcoming">Upcoming</option>
-                  <option value="notDealt">Not Dealt</option>
-                  <option value="past">Past</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-                
-                <input
-                  type="text"
-                  placeholder="Search events..."
-                  className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 flex-1 min-w-0"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-              
-              {canAddEvent && (
-                <Link
-                  to="/events/create"
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300 flex items-center justify-center text-sm whitespace-nowrap w-full sm:w-auto"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clipRule="evenodd" />
-                  </svg>
-                  Create Event
-                </Link>
+            <label className="relative w-full sm:max-w-xs">
+              <Search size={16} aria-hidden="true" className="absolute left-3 top-3 text-slate-400" />
+              <input type="search" placeholder="Search events or venues" aria-label="Search events or venues"
+                value={search} onChange={e => setSearch(e.target.value)}
+                className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+            </label>
+          </div>
+          {error ? (
+            <div role="alert" className="py-14 text-center text-sm text-slate-600">
+              Could not load events.
+              <button onClick={() => { setError(false); setRetry(value => value + 1); }} className="ml-2 font-medium text-blue-700 hover:underline">Retry</button>
+            </div>
+          ) : !events ? (
+            <p role="status" className="py-14 text-center text-sm text-slate-500">Loading events…</p>
+          ) : !visible.length ? (
+            <div className="px-4 py-14 text-center text-sm text-slate-600">
+              <CalendarDays className="mx-auto mb-3 text-slate-400" size={30} />
+              {events.length ? 'No events match these filters.' : 'No events yet.'}
+              {(query || filter !== 'All events') && (
+                <button className="mx-auto mt-2 block font-medium text-blue-700 hover:underline"
+                  onClick={() => { setFilter('All events'); setSearch(''); }}>Clear filters</button>
               )}
             </div>
-          </div>
-
-          {/* Search Results Info */}
-          {searchTerm && (
-            <div className="mb-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <p className="text-blue-800">
-                Showing {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} matching "{searchTerm}"
-                <button 
-                  onClick={() => setSearchTerm('')}
-                  className="ml-3 text-blue-600 hover:text-blue-800 underline text-sm"
-                >
-                  Clear search
-                </button>
-              </p>
-            </div>
-          )}
-
-          {/* Events Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredEvents.map((event) => (
-              <div key={event.id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden transition-transform duration-300 hover:scale-[1.02]">
-                <div className="p-4">
-                  {/* Header with event name and status */}
-                  <div className="flex justify-between items-start mb-3">
-                    <h2 className="text-lg font-semibold text-gray-800 truncate pr-2">{event.eventName}</h2>
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold flex-shrink-0 ${getStatusBadge(event.status)}`}
-                    >
-                      {getStatusText(event.status)}
-                    </span>
-                  </div>
-                  
-                  {/* Event details */}
-                  <div className="space-y-2">
-                    <div className="flex items-center text-gray-600 text-sm">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-blue-500 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd" />
-                      </svg>
-                      <span className="truncate">
-                        {new Date(event.eventDate).toLocaleDateString('en-US', { 
-                          month: 'short', 
-                          day: 'numeric',
-                          year: 'numeric'
-                        })}
-                      </span>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {visible.map(event => {
+                const { id, eventName, eventDate, location, status, totalGuests, scannedGuestsCount } = event;
+                const editable = status === 'Upcoming' || status === 'Inactive';
+                return (
+                  <li key={id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-4 px-4 py-5 hover:bg-slate-50 sm:px-6 lg:grid-cols-[minmax(0,1fr)_7rem_10rem_9rem] lg:gap-x-5">
+                    <div className="min-w-0">
+                      <h2 className="font-semibold [overflow-wrap:anywhere]">
+                        {canView ? <Link className="hover:text-blue-700 hover:underline" to={`/viewevents/${id}`}>{eventName}</Link> : eventName}
+                      </h2>
+                      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                        <span className="flex items-center gap-1.5">
+                          <CalendarDays size={15} />{eventDate ? dateFormat.format(new Date(eventDate + 'T00:00:00')) : 'Date unavailable'}
+                        </span>
+                        {location && <span className="flex items-center gap-1.5 [overflow-wrap:anywhere]"><MapPin size={15} className="shrink-0" />{location}</span>}
+                      </div>
                     </div>
-                    
-                    <div className="flex items-center text-gray-600 text-sm">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-blue-500 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
-                      </svg>
-                      <span className="truncate">{event.location}</span>
+                    <span className={`justify-self-end whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium lg:justify-self-start ${badges[status]}`}>{status}</span>
+                    <div className="text-sm tabular-nums text-slate-700">
+                      <div className="flex items-center gap-1.5"><Users size={15} />{totalGuests || 0} guests</div>
+                      <p className="mt-1 text-xs text-slate-500">{scannedGuestsCount || 0} checked in</p>
                     </div>
-
-                    <div className="flex items-center text-gray-600 text-sm">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-blue-500 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
-                      </svg>
-                      {event.totalGuests || 0} guests
-                    </div>
-                  </div>
-                  
-                  {/* Actions */}
-                  <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100">
-                    {canViewEvent && (
-                      <button 
-                        className="text-blue-600 hover:text-blue-800 font-medium flex items-center text-sm"
-                        onClick={() => handleViewEvent(event.id)}
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                          <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-                        </svg>
-                        View
-                      </button>
-                    )}
-                    
-                    <div className="flex space-x-3">
-                      {canEditEvent && (
-                        <button 
-                          className="text-yellow-600 hover:text-yellow-800 p-1 rounded hover:bg-yellow-50"
-                          onClick={() => handleEditEvent(event.id, event.status)}
-                          title="Edit Event"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                            <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                          </svg>
-                        </button>
+                    <div className="flex items-center justify-end gap-1">
+                      {canView && <Link to={`/viewevents/${id}`} aria-label={`View ${eventName}`} className="rounded-lg px-2 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">View</Link>}
+                      {canEdit && editable && (
+                        <Link to={`/editevents/${id}/edit`} aria-label={`Edit ${eventName}`} title="Edit event" className="rounded-lg p-2 text-slate-600 hover:bg-slate-200">
+                          <Pencil size={16} />
+                        </Link>
                       )}
-                      
-                      {canDeleteEvent && (
-                        <button 
-                          className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50"
-                          onClick={() => deleteEvent(event.id)}
-                          title="Delete Event"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                            <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
-                          </svg>
+                      {canDelete && (
+                        <button onClick={() => deleteEvent(event)} aria-label={`Delete ${eventName}`} title="Delete event" className="rounded-lg p-2 text-rose-600 hover:bg-rose-50">
+                          <Trash2 size={16} />
                         </button>
                       )}
                     </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Empty State */}
-          {filteredEvents.length === 0 && (
-            <div className="text-center py-12">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <h3 className="text-xl font-medium text-gray-700 mb-2">
-                {searchTerm ? 'No events found matching your search' : 'No events found'}
-              </h3>
-              <p className="text-gray-500">
-                {searchTerm ? 'Try a different search term or ' : 'Try changing your filters or '}
-                create a new event.
-              </p>
-              {searchTerm && (
-                <button 
-                  onClick={() => setSearchTerm('')}
-                  className="mt-4 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition duration-300"
-                >
-                  Clear Search
-                </button>
-              )}
-            </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
+        </section>
       </div>
     </Layout>
   );
-};
-
-export default EventManager;
+}
