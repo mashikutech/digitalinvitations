@@ -138,14 +138,14 @@ const handleSubmit = async (e) => {
         </div>
         
         <div className="mt-6 text-center text-sm text-gray-600">
-  <p>Need help? 
+  {/* <p>Need help? 
     <button 
       onClick={() => window.location.href = 'mailto:mashikuallen@gmail.com?subject=Support Request&body=Hello, I need assistance with...'}
       className="font-medium text-indigo-600 hover:text-indigo-500 ml-1 bg-transparent border-none cursor-pointer"
     >
       Contact support
     </button>
-  </p>
+  </p> */}
 </div>
       </div>
     </div>
