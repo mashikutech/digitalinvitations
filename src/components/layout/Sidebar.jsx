@@ -1,4 +1,5 @@
 import React, { useState,useEffect } from "react";
+import logoUrl from "../../assets/mashikutech logo.png";
 import { Link } from "react-router-dom";
 import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
@@ -141,19 +142,32 @@ useEffect(() => {
     }`}
 >
 
-      <div className="p-4 flex justify-between items-center">
-        <span className={`font-bold text-lg ${!isExpanded && "hidden"}`}>
-          Mashiku_Tech
-        </span>
+      <div className={`flex h-18 items-center ${isExpanded ? "justify-between px-4" : "justify-center"}`}>
         <button
+          type="button"
+          aria-label={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
+          aria-expanded={isExpanded}
+          title={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
           onClick={() => setIsExpanded(!isExpanded)}
-          className="p-2 rounded hover:bg-gray-700"
+          className="group flex items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-white"
         >
-          <ChevronRight
-            className={`transform transition-transform ${
-              isExpanded ? "rotate-180" : ""
-            }`}
-          />
+          <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-white/20 group-hover:ring-white/60">
+            {/* Frame the MT emblem above the wordmark in the square logo. */}
+            <img
+              src={logoUrl}
+              alt=""
+              className="absolute -left-[29%] -top-[16%] w-[155%] max-w-none"
+            />
+          </span>
+          {isExpanded && (
+            <>
+              <span className="flex flex-col">
+                <span className="text-lg font-semibold leading-tight">MashikuTech</span>
+                <span className="text-sm text-gray-300">eCards</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="rotate-180 text-gray-400 group-hover:text-white" />
+            </>
+          )}
         </button>
       </div>
 

@@ -50,7 +50,7 @@ const routes = [
   { path: "*", label: "Page Not Found" },
 ];
 
-export default function Breadcrumbs() {
+export default function Breadcrumbs({ currentLabel }) {
   const { permissions } = usePermissions();
   const [{ route }] = matchRoutes(routes, useLocation());
   const trail = route === dashboard
@@ -67,7 +67,7 @@ export default function Breadcrumbs() {
             <li key={label} className="flex min-w-0 items-center gap-1 sm:gap-2">
               {index > 0 && <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-gray-400" />}
               {current ? (
-                <span aria-current="page" className="font-semibold text-gray-900">{label}</span>
+                <span aria-current="page" className="font-semibold text-gray-900 [overflow-wrap:anywhere]">{currentLabel || label}</span>
               ) : canLink ? (
                 <Link to={path} className="flex items-center gap-2 hover:text-blue-700 hover:underline">
                   {index === 0 && <House size={16} aria-hidden="true" />}

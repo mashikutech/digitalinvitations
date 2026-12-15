@@ -1218,7 +1218,7 @@ setTimeout(() => {
   const isEventNotDealt = isNotDealtEvent(event);
 
   return (
-    <Layout>
+    <Layout breadcrumbLabel={event.eventName}>
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-3 md:px-6">
         <ToastContainer position="top-right" autoClose={3000} />
         <div className="max-w-7xl mx-auto">

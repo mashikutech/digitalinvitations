@@ -3,7 +3,7 @@ import Breadcrumbs from "./Breadcrumbs";
 import Sidebar from "./Sidebar";
 import { Menu } from "lucide-react"; // hamburger icon
 
-const Layout = ({ children }) => {
+const Layout = ({ children, breadcrumbLabel }) => {
   // sidebar state, persisted in localStorage
   const [isExpanded, setIsExpanded] = useState(() => {
     const saved = localStorage.getItem("sidebarExpanded");
@@ -35,7 +35,7 @@ const Layout = ({ children }) => {
             <Menu size={24} />
           </button>
 
-          <Breadcrumbs />
+          <Breadcrumbs currentLabel={breadcrumbLabel} />
         </header>
 
         {/* Content area */}
