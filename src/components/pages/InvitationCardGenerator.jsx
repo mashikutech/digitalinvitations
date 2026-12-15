@@ -6,48 +6,7 @@ import { saveAs } from "file-saver";
 import Layout from "../layout/Layout";
 import { ToastContainer, toast } from 'react-toastify';
 import api from "../../utils/api";
-
-const fonts = [
-  // Basic system fonts
-  "Arial", 
-  "Times New Roman", 
-  "Courier New", 
-  "Cursive", 
-
-  // Modern sans-serif
-  "Montserrat", 
-  "Lato", 
-  "Roboto", 
-  "Open Sans", 
-  "Poppins", 
-  "Nunito", 
-  "Inter",
-
-  // Elegant serif (great for wedding cards, formal business)
-  "Playfair Display", 
-  "Merriweather", 
-  "Cinzel", 
-  "Cormorant Garamond", 
-  "Libre Baskerville",
-
-  // Script & decorative (good for wedding, invitations, posters)
-  "Great Vibes", 
-  "Dancing Script", 
-  "Pacifico", 
-  "Satisfy", 
-  "Allura", 
-  "Alex Brush",
-
-  // Display fonts (for posters and eye-catching designs)
-  "Bebas Neue", 
-  "Oswald", 
-  "Anton", 
-  "Raleway", 
-  "Abril Fatface", 
-  "Lobster", 
-  "Fredoka", 
-  "Baloo 2"
-];
+import { fonts, loadCardFonts } from "../../utils/invitationFonts";
 
 const CardDesigner = () => {
   const [image, setImage] = useState(null);
@@ -217,6 +176,7 @@ const CardDesigner = () => {
     const bgImage = new Image();
     bgImage.src = image;
     await new Promise((resolve) => (bgImage.onload = resolve));
+    await loadCardFonts(placeholders, guestName, guestType);
     ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
 
     for (const ph of placeholders) {
@@ -318,7 +278,11 @@ const CardDesigner = () => {
 
   useEffect(() => {
     if (guests.length > 0) {
-      generatePreview(previewIndex).then(setPreviewDataUrl);
+      let active = true;
+      generatePreview(previewIndex).then((url) => {
+        if (active) setPreviewDataUrl(url);
+      });
+      return () => { active = false; };
     }
   }, [generatePreview, guests.length, previewIndex]);
 

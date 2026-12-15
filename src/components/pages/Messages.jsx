@@ -98,38 +98,51 @@ const Messages = () => {
               <p className="text-sm">No inbound messages found.</p>
             </div>
           ) : (
-            <ul className="divide-y divide-gray-100">
-              {messages.map((message) => {
-                const mediaUrl = safeMediaUrl(message.mediaUrl);
-                return (
-                  <li key={message.id} className="px-4 py-4 sm:px-6">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-medium text-gray-900">{message.contactName || message.from || 'Unknown sender'}</p>
-                        {message.contactName && message.from && <p className="text-xs text-gray-500">{message.from}</p>}
-                      </div>
-                      <time dateTime={message.receivedAt || undefined} className="text-xs text-gray-500">
-                        {formatReceivedAt(message.receivedAt)}
-                      </time>
-                    </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
-                        {message.messageType || 'MESSAGE'}
-                      </span>
-                      {message.to && <span className="text-xs text-gray-500">To {message.to}</span>}
-                    </div>
-                    {(message.text || message.caption) && (
-                      <p className="mt-3 whitespace-pre-wrap break-words text-sm text-gray-800">{message.text || message.caption}</p>
-                    )}
-                    {mediaUrl && (
-                      <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">
-                        Open media
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="overflow-x-auto">
+              <table aria-label="Inbound WhatsApp messages" className="w-full min-w-[800px] table-fixed divide-y divide-gray-200 text-left text-sm">
+                <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
+                  <tr>
+                    <th scope="col" className="w-[20%] px-4 py-3">Sender</th>
+                    <th scope="col" className="px-4 py-3">Message</th>
+                    <th scope="col" className="w-32 px-4 py-3">Type</th>
+                    <th scope="col" className="w-40 px-4 py-3">Recipient</th>
+                    <th scope="col" className="w-40 px-4 py-3">Received</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 text-gray-700 [overflow-wrap:anywhere]">
+                  {messages.map((message) => {
+                    const mediaUrl = safeMediaUrl(message.mediaUrl);
+                    const content = message.text || message.caption;
+                    return (
+                      <tr key={message.id} className="align-top hover:bg-gray-50">
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-gray-900">{message.contactName || message.from || 'Unknown sender'}</p>
+                          {message.contactName && message.from && <p className="mt-1 text-xs text-gray-500">{message.from}</p>}
+                        </td>
+                        <td className="space-y-1 px-4 py-3">
+                          {content && <p className="whitespace-pre-wrap text-gray-800">{content}</p>}
+                          {mediaUrl && (
+                            <a href={mediaUrl} target="_blank" rel="noopener noreferrer" className="block font-medium text-blue-700 hover:underline">
+                              Open media
+                            </a>
+                          )}
+                          {!content && !mediaUrl && '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-block max-w-full rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                            {message.messageType || 'MESSAGE'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">{message.to || '—'}</td>
+                        <td className="px-4 py-3 text-gray-600">
+                          <time dateTime={message.receivedAt || undefined}>{formatReceivedAt(message.receivedAt)}</time>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {!error && !loading && total > 0 && (
