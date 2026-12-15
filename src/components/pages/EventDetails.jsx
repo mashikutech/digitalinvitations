@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Layout from '../layout/Layout';
 import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
 import { ToastContainer, toast } from 'react-toastify';
 import api from "../../utils/api";
-import { Check, Download, LoaderCircle, Send, X } from 'lucide-react';
+import {
+  ArrowLeft, Ban, ChartColumn, Check, CircleCheck, Download, Ellipsis,
+  LoaderCircle, Pencil, ScanLine, Send, Trash2, X,
+} from 'lucide-react';
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -14,6 +17,50 @@ const escapeHtml = (value) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+
+const menuItem = "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 focus-visible:bg-slate-100";
+const guestAction = "rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50";
+
+function EventActions({ children, updating }) {
+  const panel = useRef(null);
+  const trigger = useRef(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (e) => {
+      if (!panel.current?.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+
+  return (
+    <div ref={panel} className="relative"
+      onBlur={e => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+          trigger.current.focus();
+        }
+      }}>
+      <button ref={trigger} type="button" disabled={updating} aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60">
+        {updating ? <LoaderCircle size={17} className="animate-spin" /> : <Ellipsis size={17} />}
+        {updating ? 'Updating…' : 'More actions'}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+          onClick={() => { setOpen(false); trigger.current.focus(); }}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const EventDetails = () => {
   const { id } = useParams();
@@ -558,8 +605,8 @@ setTimeout(() => {
             onClick={() => updateCallStatus(guest.id, field, 'Reachable')}
             className={`px-1.5 py-0.5 text-xs rounded ${
               currentStatus === 'Reachable' 
-                ? 'bg-green-600 text-white' 
-                : 'bg-green-100 text-green-800 hover:bg-green-200'
+                ? 'bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200'
+                : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
             }`}
           >
             ✓ Reachable
@@ -568,8 +615,8 @@ setTimeout(() => {
             onClick={() => updateCallStatus(guest.id, field, 'Not Reachable')}
             className={`px-1.5 py-0.5 text-xs rounded ${
               currentStatus === 'Not Reachable' 
-                ? 'bg-red-600 text-white' 
-                : 'bg-red-100 text-red-800 hover:bg-red-200'
+                ? 'bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200'
+                : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
             }`}
           >
             ✗ Not Reachable
@@ -1217,337 +1264,58 @@ setTimeout(() => {
   const pageNumbers = getPageNumbers();
   const isEventNotDealt = isNotDealtEvent(event);
 
+  const canManage = !isEventNotDealt && event.active;
+  const canChangeStatus = canManage && !event.cancelled;
+  const showActions = canDeleteEvent || (canManage && (canEditEvent || canManageScanners))
+    || (canChangeStatus && (canCancelEvent || canMarkEventAsCompleted));
+
   return (
     <Layout breadcrumbLabel={event.eventName}>
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-3 md:px-6">
+      <div className="py-3 sm:py-6">
         <ToastContainer position="top-right" autoClose={3000} />
         <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="mb-4 flex justify-between items-center">
-            <Link 
-              to="/events" 
-              className="flex items-center text-blue-600 hover:text-blue-800 text-sm"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 1.414L7.414 9H15a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clipRule="evenodd" />
-              </svg>
-              Back to Events
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+            <Link to="/events" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-700">
+              <ArrowLeft size={17} /> All events
             </Link>
-            
-            {/* Action Buttons - Responsive */}
-            <div className="flex flex-wrap gap-2 justify-end">
-              {/* Package Badge */}
-              <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                event.packagename === 'Basic' ? 'bg-gray-100 text-gray-800' :
-                event.packagename=== 'Standard' ? 'bg-blue-100 text-blue-800' :
-                event.packagename === 'Pro' ? 'bg-purple-100 text-purple-800' :
-                event.packagename === 'Elite' ? 'bg-yellow-100 text-yellow-800' :
-                'bg-orange-100 text-orange-800'
-              }`}>
-                {event.packagename}
-              </span>
-
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                disabled={guests.length === 0}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Download size={16} className="mr-1" />
-                Export PDF
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+              {!isEventNotDealt && !event.cancelled && canViewReports && (
+                <Link to={`/events/reports/${id}`}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+                  <ChartColumn size={16} /> View report
+                </Link>
+              )}
+              <button type="button" onClick={handleExportPdf} disabled={!guests.length}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+                <Download size={16} /> Export PDF
               </button>
-
-              {/* Not Dealt Notice */}
-              {isEventNotDealt && (
-                <span className="px-2 py-1 rounded text-xs font-semibold bg-orange-100 text-orange-800">
-                  Not Dealt
-                </span>
-              )}
-
-              {/* Manage Scanners Button - HIDDEN for Not Dealt events */}
-              {!isEventNotDealt && event.active && canManageScanners ? (
-                <Link
-                  to={`/events/${id}/scan-permissions`}
-                  className="bg-orange-600 hover:bg-orange-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4 mr-1"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  Manage Scanners
-                </Link>
-              ) : !isEventNotDealt && (
-                <button
-                  disabled
-                  className="bg-gray-400 text-white font-medium py-1.5 px-3 rounded text-sm flex items-center cursor-not-allowed opacity-70"
-                  title={
-                    !event.active
-                      ? "You can't manage scanners for a past event"
-                      : "You don't have permission to manage scanners"
-                  }
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4 mr-1"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  Manage Scanners
-                </button>
-              )}
-
-              {/* View Report Button - HIDDEN for Not Dealt events */}
-              {!isEventNotDealt && !event.cancelled && canViewReports ? (
-                <Link
-                  to={`/events/reports/${id}`}
-                  className="bg-green-600 hover:bg-green-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4 mr-1"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  View Report
-                </Link>
-              ) : !isEventNotDealt && (
-                <button
-                  disabled
-                  className="bg-gray-400 text-white font-medium py-1.5 px-3 rounded text-sm flex items-center cursor-not-allowed opacity-70"
-                  title={
-                    event.cancelled
-                      ? "You can't view reports for a cancelled event"
-                      : "You don't have permission to view reports"
-                  }
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4 mr-1"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  View Report
-                </button>
-              )}
-
-              {/* Cancel and Complete Buttons - HIDDEN for Not Dealt events */}
-              {!isEventNotDealt && event.active && !event.cancelled && (
-                <>
-                  {/* Cancel Event Button */}
-                  {canCancelEvent ? (
-                    <button
-                      onClick={cancelEvent}
-                      disabled={updating}
-                      className="bg-yellow-600 hover:bg-yellow-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center disabled:opacity-50"
-                    >
-                      {updating ? (
-                        <>
-                          <svg
-                            className="animate-spin -ml-1 mr-1 h-3 w-3 text-white"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle
-                              className="opacity-25"
-                              cx="12"
-                              cy="12"
-                              r="10"
-                              stroke="currentColor"
-                              strokeWidth="4"
-                            ></circle>
-                            <path
-                              className="opacity-75"
-                              fill="currentColor"
-                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                            ></path>
-                          </svg>
-                          Cancelling...
-                        </>
-                      ) : (
-                        <>
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-4 w-4 mr-1"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                          Cancel
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      disabled
-                      title="You do not have permission to cancel events"
-                      className="bg-gray-400 text-white font-medium py-1.5 px-3 rounded text-sm flex items-center cursor-not-allowed opacity-70"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-4 w-4 mr-1"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      Cancel
-                    </button>
+              {showActions && (
+                <EventActions updating={updating}>
+                  {canManage && canEditEvent && (
+                    <Link to={`/editevents/${id}/edit`} className={menuItem}><Pencil size={16} /> Edit event</Link>
                   )}
-
-                  {/* Mark as Completed Button */}
-                  {canMarkEventAsCompleted ? (
-                    <button
-                      onClick={markAsCompleted}
-                      disabled={updating}
-                      className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center disabled:opacity-50"
-                    >
-                      {updating ? (
-                        <>
-                          <svg
-                            className="animate-spin -ml-1 mr-1 h-3 w-3 text-white"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle
-                              className="opacity-25"
-                              cx="12"
-                              cy="12"
-                              r="10"
-                              stroke="currentColor"
-                              strokeWidth="4"
-                            ></circle>
-                            <path
-                              className="opacity-75"
-                              fill="currentColor"
-                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                            ></path>
-                          </svg>
-                          Marking...
-                        </>
-                      ) : (
-                        <>
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-4 w-4 mr-1"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                          Complete
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      disabled
-                      title="You do not have permission to mark events as completed"
-                      className="bg-gray-400 text-white font-medium py-1.5 px-3 rounded text-sm flex items-center cursor-not-allowed opacity-70"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-4 w-4 mr-1"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                      Complete
-                    </button>
+                  {canManage && canManageScanners && (
+                    <Link to={`/events/${id}/scan-permissions`} className={menuItem}><ScanLine size={16} /> Manage scanners</Link>
                   )}
-                </>
-              )}
-
-              {/* Edit Event Button - HIDDEN for Not Dealt events */}
-              {!isEventNotDealt && canEditEvent && event.active ? (
-                <Link
-                  to={`/editevents/${id}/edit`}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
-                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.380-8.379-2.83-2.828z" />
-                  </svg>
-                  Edit
-                </Link>
-              ) : !isEventNotDealt && (
-                <button
-                  disabled
-                  className="bg-gray-400 text-white font-medium py-1.5 px-3 rounded text-sm flex items-center cursor-not-allowed opacity-70"
-                  title={
-                    !canEditEvent
-                      ? "You do not have permission to edit events"
-                      : "This event is no longer active"
-                  }
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
-                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.380-8.379-2.83-2.828z" />
-                  </svg>
-                  Edit
-                </button>
-              )}
-
-              {/* Delete Event Button - ALWAYS VISIBLE */}
-              {canDeleteEvent && (
-                <button
-                  onClick={deleteEvent}
-                  className="bg-red-600 hover:bg-red-700 text-white font-medium py-1.5 px-3 rounded text-sm transition duration-300 flex items-center"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
-                  </svg>
-                  Delete
-                </button>
+                  {canChangeStatus && canMarkEventAsCompleted && (
+                    <button type="button" onClick={markAsCompleted} className={menuItem}><CircleCheck size={16} /> Mark as completed</button>
+                  )}
+                  {canChangeStatus && canCancelEvent && (
+                    <button type="button" onClick={cancelEvent} className={menuItem}><Ban size={16} /> Cancel event</button>
+                  )}
+                  {canDeleteEvent && (
+                    <div className="not-first:mt-1 not-first:border-t not-first:border-slate-200 not-first:pt-1">
+                      <button type="button" onClick={deleteEvent} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-rose-700 hover:bg-rose-50">
+                        <Trash2 size={16} /> Delete event
+                      </button>
+                    </div>
+                  )}
+                </EventActions>
               )}
             </div>
           </div>
 
-          {/* Event Card */}
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className="p-4 md:p-6">
               {/* Not Dealt Event Notice */}
               {isEventNotDealt && (
@@ -1564,8 +1332,9 @@ setTimeout(() => {
                 </div>
               )}
 
-              <div className="flex justify-between items-start mb-4">
-                <h1 className="text-2xl md:text-3xl font-bold text-gray-800">{event.eventName}</h1>
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                <h1 className="mr-1 text-2xl font-semibold tracking-tight text-slate-900 [overflow-wrap:anywhere]">{event.eventName}</h1>
+                {event.packagename && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{event.packagename}</span>}
                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
                   event.cancelled ? 'bg-red-100 text-red-800' : 
                   isEventNotDealt ? 'bg-orange-100 text-orange-800' :
@@ -1706,14 +1475,14 @@ setTimeout(() => {
                               <td className="py-2 px-2 text-gray-700 text-sm capitalize">{guest.type || 'N/A'}</td>
                               {renderStatusCells(guest)}
                               <td className="py-2 px-2">
-                                <div className="flex items-center gap-1">
+                                <div className="inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5">
                                   <button
                                     type="button"
                                     onClick={() => resendInvitation(guest)}
                                     disabled={resendingGuestId !== null}
                                     title="Resend invitation"
                                     aria-label={`Resend invitation to ${guest.firstName || 'guest'}`}
-                                    className="rounded p-1.5 text-blue-600 transition hover:bg-blue-100 hover:text-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className={guestAction}
                                   >
                                     {resendingGuestId === guest.id ? <LoaderCircle size={18} className="animate-spin" /> : <Send size={18} />}
                                   </button>
@@ -1724,7 +1493,7 @@ setTimeout(() => {
                                     title="Mark RSVP as accepted"
                                     aria-label={`Mark ${guest.firstName || 'guest'} as accepted`}
                                     aria-pressed={guest.rsvpStatus === 'Accepted'}
-                                    className={`rounded p-1.5 transition disabled:cursor-not-allowed ${guest.rsvpStatus === 'Accepted' ? 'bg-green-600 text-white' : 'text-green-700 hover:bg-green-100'} ${updatingRsvp !== null && updatingRsvp.guestId !== guest.id ? 'opacity-50' : ''}`}
+                                    className={guest.rsvpStatus === 'Accepted' ? 'rounded-md bg-teal-50 p-1.5 text-teal-700' : guestAction}
                                   >
                                     {updatingRsvp?.guestId === guest.id && updatingRsvp.status === 'Accepted' ? <LoaderCircle size={18} className="animate-spin" /> : <Check size={18} />}
                                   </button>
@@ -1735,7 +1504,7 @@ setTimeout(() => {
                                     title="Mark RSVP as declined"
                                     aria-label={`Mark ${guest.firstName || 'guest'} as declined`}
                                     aria-pressed={guest.rsvpStatus === 'Declined'}
-                                    className={`rounded p-1.5 transition disabled:cursor-not-allowed ${guest.rsvpStatus === 'Declined' ? 'bg-red-600 text-white' : 'text-red-700 hover:bg-red-100'} ${updatingRsvp !== null && updatingRsvp.guestId !== guest.id ? 'opacity-50' : ''}`}
+                                    className={guest.rsvpStatus === 'Declined' ? 'rounded-md bg-rose-50 p-1.5 text-rose-700' : guestAction}
                                   >
                                     {updatingRsvp?.guestId === guest.id && updatingRsvp.status === 'Declined' ? <LoaderCircle size={18} className="animate-spin" /> : <X size={18} />}
                                   </button>
@@ -1745,7 +1514,7 @@ setTimeout(() => {
                                     disabled={downloadingGuestId === guest.id}
                                     title="Download invitation card"
                                     aria-label={`Download invitation card for ${guest.firstName || 'guest'}`}
-                                    className="rounded p-1.5 text-blue-600 transition hover:bg-blue-100 hover:text-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className={guestAction}
                                   >
                                     <Download
                                       size={18}
