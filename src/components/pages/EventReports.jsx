@@ -1,320 +1,220 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, CalendarDays, Download, LoaderCircle, MapPin, Search } from 'lucide-react';
+import { saveAs } from 'file-saver';
+import { toast } from 'react-toastify';
 import Layout from '../layout/Layout';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import api from "../../utils/api";
+import api from '../../utils/api';
 
-const EventReport = () => {
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const { id } = useParams();
+const panel = 'rounded-xl border border-slate-200 bg-white shadow-sm';
+const pageSize = 10;
+const statusColors = {
+  Accepted: 'bg-teal-50 text-teal-800',
+  Declined: 'bg-rose-50 text-rose-700',
+  'Checked-in': 'bg-teal-50 text-teal-800',
+  'Fully Checked-in': 'bg-teal-50 text-teal-800',
+  'Partially Checked-in': 'bg-amber-50 text-amber-800',
+};
 
-  useEffect(() => {
-    const fetchReport = async () => {
-      try {
-         const token = localStorage.getItem('token');
-        const res = await api.get(`/api/events/reports/${id}`,{
-          headers:{
-            Authorization:`Bearer ${token}`
-          }
-        });
-        setReport(res.data);
-        //console.log('returned data',res.data);
-      } catch (err) {
-        //console.error("Error fetching report:", err);
-        const errormessage=err.response && err.response.data && err.response.data.message ? err.response.data.message : 'Error fetching report';
-        toast.error(errormessage);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchReport();
-  }, [id]);
-
-  //update page title to event report name
-  useEffect(()=>{
-    if(report && report.eventName){
-      document.title=`${report.eventName} - Event Report`;
-    }
-  })
-  const handleDownloadPDF = async () => {
-    try {
-       const token = localStorage.getItem('token');
-      const res = await api.get(
-        `/api/events/report/pdf/${id}`,
-        { responseType: "blob" },{
-          headers:{
-            Authorization:`Bearer ${token}`
-          }
-        }
-      );
-
-      const url = window.URL.createObjectURL(new Blob([res.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `event-report-${report.eventName}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-    } catch (err) {
-     // console.error("Error downloading PDF:", err);
-     const errormessage=err.response && err.response.data && err.response.data.message ? err.response.data.message : 'Error downloading PDF';
-     toast.error(errormessage);
-    }
-  };
-
-  if (loading) return (
-    <Layout>
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading report...</p>
-        </div>
-      </div>
-    </Layout>
+function Badge({ value }) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusColors[value] || 'bg-slate-100 text-slate-600'}`}>
+      {value || 'No response'}
+    </span>
   );
-  
-  if (!report) return (
-    <Layout>
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="bg-white rounded-xl shadow-lg p-8 max-w-md mx-auto">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 text-red-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <h2 className="text-xl font-bold text-gray-800 mb-2">No Report Available</h2>
-            <p className="text-gray-600">Sorry, we couldn't find a report for this event.</p>
+}
+
+function Attendance({ report }) {
+  const peak = Math.max(1, ...report.timeline.map(slot => slot.count));
+  const counts = [
+    ['Guests invited', report.totalInvited],
+    ['Checked in', report.totalCheckedIn],
+    ['Not checked in', Math.max(0, report.totalInvited - report.totalCheckedIn)],
+  ];
+
+  return (
+    <>
+      <section aria-label="Attendance summary" className={`${panel} grid grid-cols-2 overflow-hidden lg:grid-cols-4`}>
+        <div className="flex flex-col justify-center gap-2 bg-slate-900 p-4 text-white sm:p-6">
+          <h2 className="text-sm text-slate-200">Attendance rate</h2>
+          <p className="text-3xl font-semibold tracking-tight">{report.attendanceRate}%</p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-700" aria-hidden="true">
+            <div className="h-full rounded-full bg-teal-400" style={{ width: Math.min(100, report.attendanceRate) + '%' }} />
           </div>
         </div>
+        {counts.map(([label, count]) => (
+          <div key={label} className="flex flex-col justify-center gap-2 border-slate-100 p-4 even:border-l sm:p-6 max-lg:nth-[n+3]:border-t lg:border-l">
+            <h2 className="text-sm text-slate-600">{label}</h2>
+            <p className="text-3xl font-semibold tracking-tight">{count}</p>
+          </div>
+        ))}
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className={`${panel} p-5 sm:p-6`}>
+          <h2 className="font-semibold">Invitation breakdown</h2>
+          <dl className="mt-4 divide-y divide-slate-100 text-sm">
+            {[
+              ['Single invitations', report.singleInvites],
+              ['Guest checked in', report.singleCheckedIn],
+              ['Double invitations', report.doubleInvites],
+              ['One guest checked in', report.doublePartial],
+              ['Both guests checked in', report.doubleFull],
+            ].map(([label, value], index) => (
+              <div key={label} className={`flex justify-between gap-3 py-2.5 ${index === 0 || index === 2 ? 'font-semibold' : 'pl-4 text-slate-600'}`}>
+                <dt>{label}</dt><dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className={`${panel} p-5 sm:p-6`}>
+          <h2 className="font-semibold">Check-in timeline</h2>
+          <p className="mt-1 text-sm text-slate-500">Invitations scanned per hour. Double invitations count once.</p>
+          {report.timeline.length ? (
+            <dl className="mt-5 max-h-52 space-y-3 overflow-y-auto pr-2 text-sm">
+              {report.timeline.map(slot => (
+                <div key={slot.time} className="grid grid-cols-[7rem_1fr] items-center gap-2">
+                  <dt className="text-slate-600">{slot.time}</dt>
+                  <dd className="flex items-center gap-3 font-medium">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                      <div className="h-full rounded-full bg-blue-600" style={{ width: (slot.count / peak) * 100 + '%' }} />
+                    </div>
+                    <span className="min-w-6 text-right">{slot.count}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : <p className="py-12 text-center text-sm text-slate-500">No timed check-ins recorded.</p>}
+        </section>
       </div>
-    </Layout>
+    </>
   );
+}
+
+function GuestList({ guests }) {
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const query = search.trim().toLowerCase();
+  const matches = guests.filter(guest => !query || guest.name?.toLowerCase().includes(query));
+  const start = (page - 1) * pageSize;
+  const end = Math.min(start + pageSize, matches.length);
+  const button = 'rounded-lg border border-slate-200 px-3 py-2 font-medium hover:bg-slate-50 disabled:opacity-40';
+
+  return (
+    <section className={`${panel} overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 sm:px-6">
+        <h2 className="font-semibold">Guest list <span className="ml-1 rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{matches.length}</span></h2>
+        <label className="relative w-full sm:max-w-xs">
+          <Search size={16} aria-hidden="true" className="absolute left-3 top-3 text-slate-400" />
+          <input type="search" value={search} placeholder="Search by guest name" aria-label="Search by guest name"
+            onChange={e => { setSearch(e.target.value); setPage(1); }}
+            className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+        </label>
+      </div>
+      {matches.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm" aria-label="Guest attendance">
+            <thead className="bg-slate-50 text-xs text-slate-600">
+              <tr>{['Guest', 'Invitation', 'RSVP', 'Check-in status', 'Check-in time'].map(label => (
+                <th key={label} scope="col" className="whitespace-nowrap px-5 py-3">{label}</th>
+              ))}</tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {matches.slice(start, end).map((guest, index) => (
+                <tr key={start + index} className="hover:bg-slate-50">
+                  <td className="min-w-40 px-5 py-4 font-medium">{guest.name}</td>
+                  <td className="px-5 py-4 capitalize text-slate-600">{guest.type}</td>
+                  <td className="px-5 py-4"><Badge value={guest.rsvp} /></td>
+                  <td className="px-5 py-4"><Badge value={guest.status} /></td>
+                  <td className="whitespace-nowrap px-5 py-4 text-slate-600">{guest.scannedAt || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="py-12 text-center text-sm text-slate-500">{query ? 'No matching guests.' : 'No guests on this list yet.'}</p>}
+      {matches.length > pageSize && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
+          <span>{start + 1}–{end} of {matches.length}</span>
+          <div className="flex gap-2">
+            <button className={button} disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+            <button className={button} disabled={end === matches.length} onClick={() => setPage(page + 1)}>Next</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function EventReport() {
+  const { id } = useParams();
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [downloading, setDownloading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setError('');
+    setReport(null);
+    api.get(`/api/events/reports/${id}`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        if (!data) return setError('No report available.');
+        document.title = `${data.eventName} - Event Report`;
+        setReport(data);
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) setError(err.response?.data?.message || 'Could not load the event report.');
+      });
+    return () => controller.abort();
+  }, [id, retry]);
+
+  async function downloadReport() {
+    setDownloading(true);
+    try {
+      const { data } = await api.get(`/api/events/report/pdf/${id}`, { responseType: 'blob' });
+      saveAs(data, `event-report-${report.eventName}.pdf`);
+    } catch {
+      toast.error('Could not download the PDF. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <Layout>
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-8 px-4 md:px-8">
-         <ToastContainer position="top-right" autoClose={3000} />
-        <div className="max-w-6xl mx-auto">
-          {/* Header */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 bg-white rounded-2xl shadow-lg p-6">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-gray-800">{report.eventName} – Event Report</h1>
-              <p className="text-gray-600 mt-1">Detailed analytics and insights for your event</p>
-            </div>
-            <button
-              onClick={handleDownloadPDF}
-              className="mt-4 md:mt-0 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-medium py-3 px-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 flex items-center"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
-              </svg>
-              Download PDF Report
-            </button>
-          </div>
-
-          {/* Stats Overview */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-blue-500">
-              <div className="flex items-center">
-                <div className="rounded-full bg-blue-100 p-3 mr-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-sm">Total Invited</p>
-                  <h3 className="text-2xl font-bold text-gray-800">{report.totalInvited}</h3>
+      <div className="mx-auto max-w-6xl space-y-5 py-3 text-slate-900 tabular-nums sm:py-6">
+        <Link to={`/viewevents/${id}`} className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-700">
+          <ArrowLeft size={17} /> Back to event
+        </Link>
+        {error ? (
+          <p role="alert" className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800">
+            {error} <button onClick={() => setRetry(value => value + 1)} className="ml-2 font-medium underline">Retry</button>
+          </p>
+        ) : !report ? (
+          <p role="status" className="py-16 text-center text-sm text-slate-500">Loading report…</p>
+        ) : (
+          <>
+            <header className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{report.eventName}</h1>
+                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+                  <span className="flex items-center gap-2"><CalendarDays size={16} />{report.date}</span>
+                  {report.venue && <span className="flex items-center gap-2"><MapPin size={16} />{report.venue}</span>}
                 </div>
               </div>
-            </div>
-
-            <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-green-500">
-              <div className="flex items-center">
-                <div className="rounded-full bg-green-100 p-3 mr-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-sm">Checked In</p>
-                  <h3 className="text-2xl font-bold text-gray-800">{report.totalCheckedIn}</h3>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-purple-500">
-              <div className="flex items-center">
-                <div className="rounded-full bg-purple-100 p-3 mr-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-sm">Attendance Rate</p>
-                  <h3 className="text-2xl font-bold text-gray-800">{report.attendanceRate}%</h3>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-yellow-500">
-              <div className="flex items-center">
-                <div className="rounded-full bg-yellow-100 p-3 mr-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-gray-500 text-sm">Event Date</p>
-                  <h3 className="text-lg font-bold text-gray-800">{report.date}</h3>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Guest Statistics */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-indigo-600" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
-                </svg>
-                Guest Statistics
-              </h2>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-blue-50 rounded-xl p-4">
-                  <p className="text-sm text-gray-600">Single Invitations</p>
-                  <p className="text-lg font-semibold text-gray-800">{report.singleInvites}</p>
-                </div>
-                <div className="bg-green-50 rounded-xl p-4">
-                  <p className="text-sm text-gray-600">Double Invitations</p>
-                  <p className="text-lg font-semibold text-gray-800">{report.doubleInvites}</p>
-                </div>
-                <div className="bg-purple-50 rounded-xl p-4">
-                  <p className="text-sm text-gray-600">Single Checked-in</p>
-                  <p className="text-lg font-semibold text-gray-800">{report.singleCheckedIn}</p>
-                </div>
-                <div className="bg-yellow-50 rounded-xl p-4">
-                  <p className="text-sm text-gray-600">Double (Partial)</p>
-                  <p className="text-lg font-semibold text-gray-800">{report.doublePartial}</p>
-                </div>
-                <div className="bg-indigo-50 rounded-xl p-4">
-                  <p className="text-sm text-gray-600">Double (Full)</p>
-                  <p className="text-lg font-semibold text-gray-800">{report.doubleFull}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Check-in Timeline */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-indigo-600" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
-                </svg>
-                Check-in Timeline
-              </h2>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="text-left text-gray-600 border-b">
-                      <th className="pb-2">Time Slot</th>
-                      <th className="pb-2 text-right">Guests Checked-in</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.timeline.map((slot, idx) => (
-                      <tr key={idx} className="border-b border-gray-100 last:border-0">
-                        <td className="py-3 text-gray-700">{slot.time}</td>
-                        <td className="py-3 text-right font-medium">{slot.count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Guest List Preview */}
-            <div className="lg:col-span-2 bg-white rounded-2xl shadow-lg p-6">
-  <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-indigo-600" viewBox="0 0 20 20" fill="currentColor">
-      <path
-        fillRule="evenodd"
-        d="M5 4a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1V5a1 1 0 00-1-1H5zm0-2a3 3 0 00-3 3v10a3 3 0 003 3h10a3 3 0 003-3V5a3 3 0 00-3-3H5z"
-        clipRule="evenodd"
-      />
-    </svg>
-    Guest List Preview
-  </h2>
-
-  {/* 👇 Scrollable container */}
-  <div className="overflow-x-auto -mx-6 sm:mx-0">
-    <div className="inline-block min-w-full align-middle">
-      <table className="min-w-full whitespace-nowrap">
-        <thead>
-          <tr className="text-left text-gray-600 border-b">
-            <th className="pb-2 pr-6">Name</th>
-            <th className="pb-2 pr-6">Type</th>
-            <th className="pb-2 pr-6">RSVP</th>
-            <th className="pb-2 pr-6">Status</th>
-            <th className="pb-2">Check-in Time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.guestList.slice(0, 5).map((guest, idx) => (
-            <tr
-              key={idx}
-              className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
-            >
-              <td className="py-3 text-gray-700">{guest.name}</td>
-              <td className="py-3">
-                <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full capitalize">
-                  {guest.type}
-                </span>
-              </td>
-              <td className="py-3">
-                <span
-                  className={`px-2 py-1 text-xs rounded-full ${
-                    guest.rsvp === "Accepted"
-                      ? "bg-green-100 text-green-800"
-                      : "bg-red-100 text-red-800"
-                  }`}
-                >
-                  {guest.rsvp}
-                </span>
-              </td>
-              <td className="py-3">
-                <span
-                  className={`px-2 py-1 text-xs rounded-full ${
-                    guest.status === "Checked In"
-                      ? "bg-green-100 text-green-800"
-                      : "bg-gray-100 text-gray-800"
-                  }`}
-                >
-                  {guest.status}
-                </span>
-              </td>
-              <td className="py-3 text-gray-500">
-                {guest.scannedAt || "N/A"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  {report.guestList.length > 5 && (
-    <p className="text-gray-500 text-sm mt-4 text-center">
-      Showing first 5 guests. Download the full report for complete list.
-    </p>
-  )}
-</div>
-
-          </div>
-        </div>
+              <button disabled={downloading} onClick={downloadReport}
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:opacity-60">
+                {downloading ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />}
+                {downloading ? 'Downloading…' : 'Download PDF'}
+              </button>
+            </header>
+            <Attendance report={report} />
+            <GuestList guests={report.guestList} />
+          </>
+        )}
       </div>
     </Layout>
   );
-};
-
-export default EventReport;
+}
