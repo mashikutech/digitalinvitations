@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from "react";
 import Breadcrumbs from "./Breadcrumbs";
 import Sidebar from "./Sidebar";
-import { Menu } from "lucide-react"; // hamburger icon
+import { LogOut, Menu } from "lucide-react";
+import { Link } from "react-router-dom";
+import { getProfile } from "../../utils/session";
 
 const Layout = ({ children, breadcrumbLabel }) => {
+  const { firstName, lastName, email } = getProfile();
+  const name = [firstName, lastName].filter(Boolean).join(" ");
+
   // sidebar state, persisted in localStorage
   const [isExpanded, setIsExpanded] = useState(() => {
     const saved = localStorage.getItem("sidebarExpanded");
@@ -25,17 +30,32 @@ const Layout = ({ children, breadcrumbLabel }) => {
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden relative z-0">
         {/* Top Navbar */}
-        <header className="min-h-16 shrink-0 bg-white shadow flex items-center px-4 py-2">
+        <header className="min-h-16 shrink-0 bg-white shadow flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
           {/* Hamburger button (only visible on small screens) */}
           <button
             aria-label="Toggle sidebar"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="mr-4 p-2 rounded hover:bg-gray-200 md:hidden"
+            className="p-2 rounded hover:bg-gray-200 md:hidden"
           >
             <Menu size={24} />
           </button>
 
-          <Breadcrumbs currentLabel={breadcrumbLabel} />
+          <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
+            <Breadcrumbs currentLabel={breadcrumbLabel} />
+          </div>
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3 sm:max-w-[50%] sm:flex-initial">
+            {(name || email) && (
+              <div className="min-w-0 text-right">
+                <div className="truncate text-sm font-semibold text-slate-900" title={name}>{name}</div>
+                <div className="truncate text-xs text-slate-600" title={email}>{email}</div>
+              </div>
+            )}
+            <Link to="/logout" aria-label="Logout" title="Logout"
+              className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm font-medium text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 lg:px-3">
+              <LogOut size={17} aria-hidden="true" />
+              <span className="hidden lg:inline">Logout</span>
+            </Link>
+          </div>
         </header>
 
         {/* Content area */}

@@ -1,3 +1,4 @@
+import { clearSession } from "../../utils/session";
 import React, { useState, useEffect } from 'react';
 
 import Layout from '../layout/Layout';
@@ -68,7 +69,7 @@ const Dashboard = () => {
       });
       
       if(statsResponse.data.message==='Invalid token'){
-        localStorage.removeItem('token');
+        clearSession();
         navigate('/login');
         return;
       }

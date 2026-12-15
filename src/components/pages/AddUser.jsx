@@ -1,3 +1,4 @@
+import { clearSession } from "../../utils/session";
 import React, { useState, useEffect } from 'react';
 import Layout from '../layout/Layout';
 import axios from "axios";
@@ -31,7 +32,7 @@ const AddUser = () => {
   useEffect(() => {
     const valid = isTokenValid();
     if (!valid) {
-      localStorage.removeItem('token');
+      clearSession();
       navigate('/login');
     }
   }, []);
@@ -169,7 +170,7 @@ const AddUser = () => {
         // If token is not valid redirect to login
         const errorMessage = err.response?.data?.message || "Something went wrong";
         if (errorMessage === "Invalid token") {
-          localStorage.removeItem("token");
+          clearSession();
           window.location.href = "/login";
         } else {
           // Show error toast

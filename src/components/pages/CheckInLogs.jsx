@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Layout from '../layout/Layout';
 import { useNavigate } from 'react-router-dom';
 import api from "../../utils/api";
-import { Download } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, LoaderCircle, MapPin, Search, CalendarDays } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 const escapeHtml = (value) =>
@@ -13,198 +13,134 @@ const escapeHtml = (value) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 
+const formatDate = (date) => date
+  ? new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  : 'Date unavailable';
+
+const rate = ({ totalGuests, scannedGuestsCount }) =>
+  totalGuests > 0 ? Math.round(100 * (scannedGuestsCount || 0) / totalGuests) : 0;
+
+function Progress({ event }) {
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+      <div className="h-full rounded-full bg-teal-600" style={{ width: Math.min(rate(event), 100) + '%' }} />
+    </div>
+  );
+}
+
+function SearchField({ placeholder, value, onChange }) {
+  return (
+    <label className="relative block w-full sm:max-w-xs">
+      <Search size={16} aria-hidden="true" className="absolute left-3 top-3 text-slate-400" />
+      <input type="search" aria-label={placeholder} placeholder={placeholder} value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+    </label>
+  );
+}
+
 const CheckInLogs = () => {
-  const navigate=useNavigate();
-  const [events, setEvents] = useState([]);
-  const [filteredEvents, setFilteredEvents] = useState([]);
+  const navigate = useNavigate();
+  const [events, setEvents] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [opening, setOpening] = useState(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
-  const [hasAccess, setHasAccess] = useState(null);
-
-     //update page title
   useEffect(() => {
-    document.title = "Check In Logs";
-  }, []);
-
-    
-
-  // Fetch events from backend
-  useEffect(() => {
-    const fetchEvents = async () => {
-      try {
-        const token = localStorage.getItem("token");
-       const res = await api.get("/api/getallevents", {
-    headers: {
-      Authorization: `Bearer ${token}`, // 👈 send token here
-    },
-  }); 
-        const { events } = res.data;
-        setEvents(events);
-        setFilteredEvents(events);
-        setHasAccess(true);
-      } catch (error) {
-        if(error.response && error.response.status === 403) {
-          setHasAccess(false);}
-      }
-    };
-    fetchEvents();
-  }, []);
-
-  // 🔒 Handle redirect cleanly before rendering page content
-  useEffect(() => {
-    if (hasAccess === false) {
-      navigate("/403", { replace: true });
-    }
-  }, [hasAccess, navigate]);
-
-  // Filter events based on search term
-  useEffect(() => {
-    if (searchTerm === '') {
-      setFilteredEvents(events);
-    } else {
-      const filtered = events.filter(event =>
-        event.eventName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        event.location.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setFilteredEvents(filtered);
-    }
-  }, [searchTerm, events]);
+    document.title = 'Check-in Logs';
+    const controller = new AbortController();
+    api.get('/api/getallevents', {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      signal: controller.signal,
+    }).then(({ data }) => setEvents(data.events)).catch((err) => {
+      if (controller.signal.aborted) return;
+      if (err.response?.status === 403) navigate('/403', { replace: true });
+      else setError('Could not load events.');
+    });
+    return () => controller.abort();
+  }, [navigate, retry]);
 
   const handleEventSelect = async (event) => {
+    setOpening(event.id);
+    setError('');
     try {
-      const res = await api.get(`/api/events/checkins/${event.id}`,{
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`, //  send token here
-        },
+      const res = await api.get(`/api/events/checkins/${event.id}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       });
       setSelectedEvent({ ...event, checkIns: res.data });
     } catch {
-      // Keep the event list visible when check-ins cannot be loaded.
+      setError(`Could not load check-ins for ${event.eventName}. Select the event to try again.`);
+    } finally {
+      setOpening(null);
     }
   };
 
-  const handleBackToEvents = () => {
-    setSelectedEvent(null);
-    setSearchTerm('');
-  };
-
-  const formatDate = (dateString) => {
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString(undefined, options);
-  };
-
   if (selectedEvent) {
-    return (
-      <EventCheckInDetail 
-        event={selectedEvent} 
-        onBack={handleBackToEvents}
-        formatDate={formatDate}
-      />
-    );
+    return <EventCheckInDetail event={selectedEvent} onBack={() => setSelectedEvent(null)} />;
   }
+
+  const query = searchTerm.trim().toLowerCase();
+  const results = (events || []).filter(event =>
+    [event.eventName, event.location].some(value => String(value || '').toLowerCase().includes(query))
+  );
 
   return (
     <Layout>
-      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <header className="text-center mb-5">
-            <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">Event Check-in Logs</h1>
-            <p className="mt-3 text-xl text-gray-500">Select an event to view check-in details</p>
-          </header>
-          
-          <div className="mb-4">
-            <div className="relative max-w-2xl mx-auto">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <input
-                type="text"
-                placeholder="Search events by title or location..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
+      <div className="mx-auto max-w-6xl py-3 sm:py-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Check-in logs</h1>
+        <p className="mt-1 text-sm text-slate-600">Select an event to review guest arrivals and export the check-in report.</p>
+        <section className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <h2 className="font-semibold text-slate-900">Events
+              {events && <span className="ml-2 rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{results.length}</span>}
+            </h2>
+            <SearchField placeholder="Search events or venues" value={searchTerm} onChange={setSearchTerm} />
           </div>
-          
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredEvents.length > 0 ? (
-              filteredEvents.map(event => (
-                <EventCard 
-                  key={event.id} 
-                  event={event} 
-                  onSelect={handleEventSelect}
-                  formatDate={formatDate}
-                />
-              ))
-            ) : (
-              <div className="col-span-full text-center py-10">
-                <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <h3 className="mt-2 text-lg font-medium text-gray-900">No events found</h3>
-                <p className="mt-1 text-gray-500">No events match your search criteria.</p>
-              </div>
-            )}
-          </div>
-        </div>
+          {error && <div role="alert" className="bg-red-50 px-5 py-3 text-sm text-red-800">
+            {error}
+            {!events && <button className="ml-2 underline" onClick={() => { setError(''); setRetry(retry + 1); }}>Retry</button>}
+          </div>}
+          {!events && !error && <p role="status" className="py-16 text-center text-sm text-slate-500">Loading events…</p>}
+          {events && !results.length && <div className="px-4 py-16 text-center text-sm text-slate-600">
+            <CalendarDays className="mx-auto mb-3 text-slate-400" />
+            {query ? 'No events match your search.' : 'No events available.'}
+            {query && <button className="mx-auto mt-2 block font-medium text-blue-700" onClick={() => setSearchTerm('')}>Clear search</button>}
+          </div>}
+          <ul className="divide-y divide-slate-100">
+            {results.map(event => (
+              <li key={event.id}>
+                <button type="button" disabled={opening !== null} onClick={() => handleEventSelect(event)}
+                  className="group grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 py-5 text-left transition hover:bg-slate-50 focus-visible:outline-blue-600 focus-visible:-outline-offset-2 sm:px-6 lg:grid-cols-[1fr_15rem_auto] lg:gap-x-8">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 group-hover:text-blue-700 [overflow-wrap:anywhere]">{event.eventName}</div>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+                      <span className="flex items-center gap-1.5"><CalendarDays size={15} />{formatDate(event.eventDate)}</span>
+                      {event.location && <span className="flex items-center gap-1.5 [overflow-wrap:anywhere]"><MapPin size={15} className="shrink-0" />{event.location}</span>}
+                    </div>
+                  </div>
+                  <div className="col-span-2 space-y-2 lg:col-span-1">
+                    <div className="flex justify-between text-sm tabular-nums text-slate-600">
+                      <span>{event.scannedGuestsCount || 0} of {event.totalGuests || 0} checked in</span>
+                      <span className="font-semibold text-teal-700">{rate(event)}%</span>
+                    </div>
+                    <Progress event={event} />
+                  </div>
+                  <span className="col-start-2 row-start-1 text-slate-400 group-hover:text-blue-700 lg:col-start-3">
+                    {opening === event.id ? <LoaderCircle aria-label="Loading check-ins" className="animate-spin" size={20} /> : <ChevronRight size={20} />}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </Layout>
   );
 };
 
-
-
-
-const EventCard = ({ event, onSelect, formatDate }) => {
- return (
-  <div 
-    className="flex flex-col rounded-lg shadow-lg overflow-hidden cursor-pointer hover:shadow-xl transition-shadow duration-300 bg-white"
-    onClick={() => onSelect(event)}
-  >
-    <div className="flex-shrink-0 bg-gray-600 px-4 py-1 sm:px-5 sm:py-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <h3 className="text-base sm:text-lg font-medium text-white line-clamp-1">{event.eventName}</h3>
-        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs sm:text-sm font-medium bg-blue-800 text-blue-100 self-start sm:self-auto">
-          {event.totalGuests || 0} attendees
-        </span>
-      </div>
-    </div>
-    
-    <div className="flex-1 px-4 py-4 sm:px-5 sm:py-5 flex flex-col">
-      <div className="flex-1 space-y-2">
-        <p className="text-sm font-medium text-blue-600">
-          {formatDate(event.eventDate)}
-        </p>
-        <p className="text-lg sm:text-xl font-semibold text-gray-900 line-clamp-2">
-          {event.location}
-        </p>
-        <div>
-          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs sm:text-sm font-medium bg-green-100 text-green-800">
-            {event.scannedGuestsCount || 0} check-ins recorded
-          </span>
-        </div>
-      </div>
-      
-      <div className="mt-2 pt-4 border-t border-gray-200">
-        <div className="flex justify-between items-center">
-          <span className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-500">
-            View check-in logs
-            <svg className="ml-1 h-4 w-4 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M10.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L12.586 11H5a1 1 0 110-2h7.586l-2.293-2.293a1 1 0 010-1.414z" clipRule="evenodd" />
-            </svg>
-          </span>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-};
-
-const EventCheckInDetail = ({ event, onBack, formatDate }) => {
+const EventCheckInDetail = ({ event, onBack }) => {
   const [guestSearch, setGuestSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -212,7 +148,7 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
   const filteredCheckIns = event.checkIns.filter((log) => {
     if (!normalizedGuestSearch) return true;
 
-    return [log.firstName, log.lastName, log.phone].some((value) =>
+    return [ [log.firstName, log.lastName].filter(Boolean).join(' '), log.phone, log.guestCode ].some((value) =>
       String(value || '').toLowerCase().includes(normalizedGuestSearch)
     );
   });
@@ -359,97 +295,39 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
   const pageNumbers = getPageNumbers();
 
   return (
-  <Layout>
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 py-6 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          onClick={onBack}
-          className="flex items-center text-blue-600 hover:text-blue-800 font-medium transition-colors duration-200"
-        >
-          <svg className="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-            <path fillRule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 1.414L7.414 9H15a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clipRule="evenodd" />
-          </svg>
-          Back to Events
+  <Layout breadcrumbLabel={event.eventName}>
+    <div className="mx-auto max-w-6xl py-3 sm:py-6">
+      <button onClick={onBack} className="mb-5 flex items-center gap-2 text-sm font-medium text-blue-700 hover:underline">
+        <ArrowLeft size={16} /> All events
+      </button>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 [overflow-wrap:anywhere]">{event.eventName}</h1>
+          <p className="mt-1 text-sm text-slate-600">{[formatDate(event.eventDate), event.location].filter(Boolean).join(' · ')}</p>
+        </div>
+        <button onClick={handleExportPdf} disabled={!event.checkIns.length}
+          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">
+          <Download size={16} /> Export PDF
         </button>
-        <button
-          type="button"
-          onClick={handleExportPdf}
-          disabled={event.checkIns.length === 0}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-        >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Export checked-in guests PDF
-        </button>
+      </div>
+      <dl className="mb-5 grid grid-cols-2 gap-y-4 rounded-xl border border-slate-200 bg-white py-5 text-sm text-slate-600 shadow-sm sm:grid-cols-3">
+        <div className="border-r border-slate-200 px-4 sm:px-6">
+          <dt>Total guests</dt><dd className="mt-1 text-2xl font-semibold text-slate-900">{event.totalGuests || 0}</dd>
         </div>
-
-        {/* Event Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-700 overflow-hidden shadow-lg rounded-xl mb-6">
-          <div className="px-5 py-4">
-            <h1 className="text-2xl font-bold text-white mb-1">{event.eventName}</h1>
-            <p className="text-blue-100 font-medium">
-              {formatDate(event.eventDate)} • {event.location}
-            </p>
-          </div>
+        <div className="px-4 sm:border-r sm:border-slate-200 sm:px-6">
+          <dt>Checked in</dt><dd className="mt-1 text-2xl font-semibold text-teal-700">{event.scannedGuestsCount || 0}</dd>
         </div>
-        
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 mb-8">
-          <div className="bg-white overflow-hidden shadow rounded-lg border border-blue-100">
-            <div className="px-4 py-4 sm:p-5">
-              <dt className="text-sm font-medium text-blue-600 truncate">Total Attendees</dt>
-              <dd className="mt-1 text-2xl font-bold text-gray-900">{event.totalGuests}</dd>
-            </div>
-          </div>
-          
-          <div className="bg-white overflow-hidden shadow rounded-lg border border-green-100">
-            <div className="px-4 py-4 sm:p-5">
-              <dt className="text-sm font-medium text-green-600 truncate">Check-ins Recorded</dt>
-              <dd className="mt-1 text-2xl font-bold text-gray-900">{event.scannedGuestsCount || 0}</dd>
-            </div>
-          </div>
-          
-          <div className="bg-white overflow-hidden shadow rounded-lg border border-purple-100">
-            <div className="px-4 py-4 sm:p-5">
-              <dt className="text-sm font-medium text-purple-600 truncate">Check-in Rate</dt>
-              <dd className="mt-1 text-2xl font-bold text-gray-900">
-                {event.totalGuests
-                  ? Math.round((event.scannedGuestsCount / event.totalGuests) * 100)
-                  : 0}%
-              </dd>
-            </div>
-          </div>
+        <div className="col-span-2 px-4 sm:col-span-1 sm:px-6">
+          <dt>Check-in rate</dt>
+          <dd className="mt-1 grid grid-cols-[auto_1fr] items-center gap-4 text-2xl font-semibold text-slate-900">{rate(event)}%<Progress event={event} /></dd>
         </div>
-        
-        {/* Check-in Logs */}
-        <div className="bg-white shadow-lg rounded-xl overflow-hidden border border-gray-100">
-          <div className="px-5 py-4 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-blue-50">
-            <h3 className="text-lg font-bold text-gray-800">Check-in Logs</h3>
-            <p className="text-sm text-gray-600 mt-0.5">All recorded check-ins for this event</p>
-            <div className="relative mt-3 max-w-md">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path fillRule="evenodd" d="M9 3a6 6 0 104.472 10.002l3.263 3.263a1 1 0 001.414-1.414l-3.263-3.263A6 6 0 009 3zm-4 6a4 4 0 118 0 4 4 0 01-8 0z" clipRule="evenodd" />
-              </svg>
-              <input
-                type="search"
-                value={guestSearch}
-                onChange={(searchEvent) => {
-                  setGuestSearch(searchEvent.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="First name, last name, or phone number"
-                aria-label="Search check-in logs"
-                className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
-          </div>
-          
+      </dl>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <h2 className="font-semibold text-slate-900">Guest check-ins</h2>
+          <SearchField placeholder="Search by name, phone or code" value={guestSearch}
+            onChange={(value) => { setGuestSearch(value); setCurrentPage(1); }} />
+        </div>
           {filteredCheckIns.length > 0 ? (
             <>
               <div className="overflow-x-auto">
@@ -563,7 +441,6 @@ const EventCheckInDetail = ({ event, onBack, formatDate }) => {
             </div>
           )}
         </div>
-      </div>
     </div>
   </Layout>
 );

@@ -15,7 +15,6 @@ import {
   Users,
   Settings,
   HelpCircle,
-  LogOut,
   ChevronRight,
   HandCoins,
   BellRing,
@@ -124,12 +123,6 @@ useEffect(() => {
     ].filter(Boolean),
   }] : []),
 
-  // Logout (always shown)
-  {
-    title: "Logout",
-    icon: <LogOut size={20} />,
-    path: "/logout",
-  },
 ];
 
 

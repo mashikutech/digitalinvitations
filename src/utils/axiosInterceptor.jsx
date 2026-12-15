@@ -1,3 +1,4 @@
+import { clearSession } from "./session";
 import api from "./api";
 import { toast } from "react-toastify";
 
@@ -20,7 +21,7 @@ api.interceptors.response.use(
       toast.error("Session expired. Please log in again.");
 
       setTimeout(() => {
-        localStorage.removeItem("token");
+        clearSession();
 
         if (logoutHandler) {
           logoutHandler();

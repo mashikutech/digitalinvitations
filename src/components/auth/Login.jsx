@@ -1,12 +1,11 @@
 import { useState,useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { saveSession } from '../../utils/session';
 import logoUrl from '../../assets/mashikutech logo.png';
 import Card from '../layout/Card';
 import { ToastContainer, toast } from 'react-toastify';
 import { usePermissions } from '../../context/PermissionContext';
 import 'react-toastify/dist/ReactToastify.css';
-import { hasAnyPermission } from '../../utils/Permission';
 import { getFirstAllowedRoute } from "../../utils/PermissionRouteCheckHelper";
 import api from "../../utils/api";
 
@@ -17,22 +16,11 @@ const Login = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
- const { permissions, refreshPermissions } = usePermissions();
+ const { refreshPermissions } = usePermissions();
 
  useEffect(()=>{
     document.title="Login - eCards Event Management System";
  })
-
-  const requiredList = [
-    "dashboard_view",
-    "user_view",
-    "user_add",
-    "event_view",
-    "event_add",
-    "scanninglogs_view",
-    "invitation_generate",
-    "invitation_send"
-  ];
 
   const onChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -46,26 +34,14 @@ const Login = () => {
     try {
       const res = await api.post('/api/login', formData);
 
-      // Save JWT token
-      localStorage.setItem('token', res.data.token);
+      saveSession(res.data);
       toast.success('Login successful! Redirecting...');
 
       //  Wait for permissions to be fetched
       const latestPermissions = await refreshPermissions();
       const route = getFirstAllowedRoute(latestPermissions);
 
-      // if (hasAnyPermission(latestPermissions, requiredList)) {
-      //   navigate("/dashboard"); // user has access
-      // } else {
-      //   navigate("/xx"); // user has no access
-      // }
-      
-if (route) {
-  navigate(route); // user has at least one valid route
-} else {
-  navigate("/xx"); // user has no valid permissions
-}
-
+      navigate(route || '/xx');
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Login failed';
       setError(errorMessage);

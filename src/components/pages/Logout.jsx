@@ -1,3 +1,4 @@
+import { clearSession } from "../../utils/session";
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -6,7 +7,7 @@ const Logout = () => {
 
   useEffect(() => {
     // Remove token
-    localStorage.removeItem("token");
+    clearSession();
 
     // Redirect to login
     navigate("/", { replace: true });

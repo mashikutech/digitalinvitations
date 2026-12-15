@@ -1,3 +1,4 @@
+import { clearSession } from "./utils/session";
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import { isTokenValid } from './utils/checktoken';
@@ -77,7 +78,7 @@ function App() {
   
 
    const handleLogout = () => {
-    localStorage.removeItem("token");
+    clearSession();
     window.location.href = "/login"; // or use navigate()
    // console.log("User logged out due to inactivity.");
   };
@@ -95,7 +96,7 @@ function App() {
   if (!publicPaths.includes(currentPath)) {
     const valid = isTokenValid();
     if (!valid) {
-      localStorage.removeItem('token');
+      clearSession();
       navigate('/login');
     }
   }
