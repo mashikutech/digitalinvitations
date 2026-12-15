@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Rnd } from "react-rnd";
-import QRCode from "qrcode";
+import { drawInvitationQr } from "../../utils/invitationQr";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import Layout from "../layout/Layout";
@@ -41,6 +41,7 @@ const CardDesigner = () => {
     {
       id: "qr",
       label: "QR",
+      badge: "ec",
       x: 100,
       y: 200,
       width: 100,
@@ -192,24 +193,7 @@ const CardDesigner = () => {
         ctx.fillText(guestType, ph.x, ph.y + ph.fontSize);
       }
       if (ph.id === "qr") {
-        const qrData = getGuestQrValue(guest);
-        
-        // Create a temporary canvas for QR code with transparent background
-        const qrCanvas = document.createElement("canvas");
-        qrCanvas.width = ph.width;
-        qrCanvas.height = ph.height;
-        // Generate QR code with transparent background
-        await QRCode.toCanvas(qrCanvas, qrData, {
-          width: ph.width,
-          margin: 0,
-          color: {
-            dark: ph.color,
-            light: "#00000000" // Transparent background
-          }
-        });
-        
-        // Draw the QR code onto the main canvas
-        ctx.drawImage(qrCanvas, ph.x, ph.y, ph.width, ph.height);
+        await drawInvitationQr(ctx, getGuestQrValue(guest), ph);
       }
     }
 
@@ -409,6 +393,17 @@ const CardDesigner = () => {
               )}
               {selectedId === "qr" && (
                 <div>
+                  <label className="mb-3 block text-sm">
+                    QR badge
+                    <select
+                      className="mt-1 w-full rounded-lg border p-2"
+                      value={placeholders.find((p) => p.id === "qr").badge}
+                      onChange={(e) => updatePlaceholder("qr", { badge: e.target.value })}
+                    >
+                      <option value="ec">eC — eCards</option>
+                      <option value="mt">MT — MashikuTech</option>
+                    </select>
+                  </label>
                   <label className="block text-sm">QR Color</label>
                   <input
                     type="color"
@@ -504,6 +499,7 @@ const CardDesigner = () => {
                     key={ph.id}
                     size={{ width: ph.width, height: ph.height }}
                     position={{ x: ph.x, y: ph.y }}
+                    lockAspectRatio={ph.id === "qr"}
                     bounds="parent"
                     onDragStop={(...args) => {
                       const position = args[1];
