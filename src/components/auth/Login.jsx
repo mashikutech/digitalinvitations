@@ -1,6 +1,7 @@
 import { useState,useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import logoUrl from '../../assets/mashikutech logo.png';
 import Card from '../layout/Card';
 import { ToastContainer, toast } from 'react-toastify';
 import { usePermissions } from '../../context/PermissionContext';
@@ -89,6 +90,7 @@ if (route) {
 
       <Card>
         <div className="text-center mb-6">
+          <img src={logoUrl} alt="MashikuTech eCards" className="mx-auto mb-2 size-28 sm:size-32" />
           <h2 className="text-3xl font-bold text-gray-800">Welcome Back!</h2>
           <p className="text-gray-600 mt-2">Please log in to manage your Events</p>
         </div>
