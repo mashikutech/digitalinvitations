@@ -4,7 +4,7 @@ import Layout from '../layout/Layout';
 import axios from "axios";
 import { useNavigate } from 'react-router-dom';
 import { isTokenValid } from '../../utils/checktoken';
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import api from "../../utils/api";
 
@@ -197,18 +197,6 @@ const AddUser = () => {
     <Layout>
       <div className="min-h-screen py-4 px-3 sm:px-4 lg:px-6">
         {/* React Toastify Container */}
-        <ToastContainer
-          position="top-right"
-          autoClose={4000}
-          hideProgressBar={false}
-          newestOnTop={false}
-          closeOnClick
-          rtl={false}
-          pauseOnFocusLoss
-          draggable
-          pauseOnHover
-          theme="light"
-        />
         
         <div className="max-w-2xl mx-auto">
           <div className="text-center mb-3">

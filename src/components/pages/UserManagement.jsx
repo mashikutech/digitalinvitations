@@ -5,7 +5,7 @@ import axios from 'axios';
 import defaultAvatar from '../../assets/user.png';
 import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
-import { toast, ToastContainer } from 'react-toastify';
+import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import api from "../../utils/api";
 
@@ -168,18 +168,6 @@ const UserManagement = () => {
 
   return (
     <Layout>
-      <ToastContainer
-        position="top-right"
-        autoClose={5000}
-        hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="light"
-      />
       
       <div className="container mx-auto px-3 py-4 max-w-6xl">
         {/* Header */}

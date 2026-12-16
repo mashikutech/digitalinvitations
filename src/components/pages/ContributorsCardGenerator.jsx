@@ -5,7 +5,7 @@ import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import Layout from "../layout/Layout";
 
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import api from "../../utils/api";
 
 const fonts = [
@@ -313,7 +313,6 @@ const CardDesigner = () => {
   return (
     <Layout>
       <div className="min-h-screen bg-gray-100 p-6 flex flex-col md:flex-row gap-6">
-        <ToastContainer position="top-right" autoClose={3000} />
         {/* Left Sidebar */}
         <div className="flex-1 space-y-6">
           <h1 className="text-3xl font-extrabold text-gray-800">🎉 Contribution Card Designing</h1>

@@ -10,7 +10,7 @@ import {
   Send,
   X,
 } from "lucide-react";
-import { ToastContainer, toast } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Layout from "../layout/Layout";
 import api from "../../utils/api";
@@ -142,7 +142,6 @@ export default function SendReminders() {
   return (
     <Layout>
       <div className="min-h-screen bg-gray-50">
-        <ToastContainer position="top-right" autoClose={3000} />
 
         <div className="bg-white border-b border-gray-200">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

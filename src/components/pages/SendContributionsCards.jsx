@@ -15,7 +15,7 @@ import {
   ChevronDown,
   DollarSign
 } from "lucide-react";
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import api from "../../utils/api";
 import Layout from '../layout/Layout';
@@ -174,7 +174,6 @@ export default function SendContributionPage() {
   return (
     <Layout>
          <div className="min-h-screen bg-gray-50">
-      <ToastContainer position="top-right" autoClose={3000} />
       
       {/* Header */}
       <div className="bg-white border-b border-gray-200">

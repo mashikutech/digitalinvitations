@@ -4,7 +4,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import Layout from '../layout/Layout';
 import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import api from "../../utils/api";
 import {
   ArrowLeft, Ban, ChartColumn, Check, CircleCheck, Download, Ellipsis,
@@ -1073,7 +1073,6 @@ setTimeout(() => {
   return (
     <Layout breadcrumbLabel={event.eventName}>
       <div className="py-3 sm:py-6">
-        <ToastContainer position="top-right" autoClose={3000} />
         <div className="max-w-7xl mx-auto">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
             <Link to="/events" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-blue-700">

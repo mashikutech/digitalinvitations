@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Layout from '../layout/Layout';
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import api from "../../utils/api";
 
 const UserEdit = () => {
@@ -199,7 +199,6 @@ const UserEdit = () => {
   return (
     <Layout>
       <div className="container mx-auto px-3 py-4 max-w-4xl">
-        <ToastContainer position="top-right" autoClose={3000} />
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-100">
             <h2 className="text-base font-semibold text-gray-800">User Information</h2>

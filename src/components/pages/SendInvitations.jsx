@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 //import { useNavigate } from 'react-router-dom';
 import Layout from '../layout/Layout';
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import api from "../../utils/api";
 
 
@@ -117,7 +117,6 @@ const SendInvitations = () => {
   return (
     <Layout>
       <div className="min-h-screen bg-gray-50 py-6 px-4 sm:px-6 lg:px-8">
-        <ToastContainer position="top-right" autoClose={3000} />
         <div className="max-w-2xl mx-auto">
           {/* Header */}
           <div className="mb-6 text-center">

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import Layout from '../layout/Layout';
-import { ToastContainer, toast } from 'react-toastify';
+import { toast } from 'react-toastify';
 import axios from 'axios';
 import 'react-toastify/dist/ReactToastify.css';
 import api from "../../utils/api";
@@ -206,7 +206,6 @@ const UserPermissions = () => {
   return (
    <Layout>
   <div className="container mx-auto px-3 py-4 max-w-4xl">
-      <ToastContainer position="top-right" autoClose={3000} />
     {/* Header */}
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
       <div>
