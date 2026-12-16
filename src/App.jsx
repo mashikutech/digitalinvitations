@@ -142,7 +142,7 @@ function App() {
         <Route path="/invitations/send-added" element={<ProtectedRoute><SendInvitationsForAddedGuests /></ProtectedRoute>} />
         <Route path="/invitations/add" element={<ProtectedRoute><AddInvited /></ProtectedRoute>} />
         <Route path="/invitations/status" element={<ProtectedRoute><InvitationStatus /></ProtectedRoute>} />
-        <Route path="/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
+        <Route path="/messages" element={<ProtectedRoute><OwnerRoute><Messages /></OwnerRoute></ProtectedRoute>} />
 
         <Route path="/templates" element={<ProtectedRoute><CardTemplates /></ProtectedRoute>} />
         <Route path="/templates/create" element={<ProtectedRoute><CreateTemplate /></ProtectedRoute>} />

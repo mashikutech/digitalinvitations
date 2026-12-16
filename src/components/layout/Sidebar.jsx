@@ -106,11 +106,11 @@ useEffect(() => {
   ],
 },
 
-  {
+  ...(isSystemOwner ? [{
     title: "Messages",
     icon: <MessageSquareText size={20} />,
     path: "/messages",
-  },
+  }] : []),
 
   // QR Check-in
   ...(canViewQRCheckIn ? [{
