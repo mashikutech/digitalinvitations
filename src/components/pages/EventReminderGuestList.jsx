@@ -6,6 +6,7 @@ import {
   Download,
   MessageSquare,
   Phone,
+  RefreshCw,
   Search,
   Send,
   User,
@@ -73,7 +74,8 @@ const normalizeGuest = (guest, index) => ({
     guest.statusMessage ||
     guest.messageStatus ||
     "",
-  statusText: guest.statusText || "",
+  retryKey: guest.retryKey,
+  attempts: guest.attempts || [],
   message: guest.message || "",
   sentAt: guest.sentAt || guest.sent_at || guest.createdAt || guest.created_at,
   status: normalizeStatus(guest),
@@ -92,7 +94,8 @@ const formatDate = (dateString) => {
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return "-";
 
-  return date.toLocaleString("en-US", {
+  return date.toLocaleString("en-GB", {
+    timeZone: "Africa/Dar_es_Salaam",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -103,6 +106,10 @@ const formatDate = (dateString) => {
 
 const formatLabel = (value) => {
   if (!value) return "-";
+  if (value === "whatsapp") return "WhatsApp";
+  if (value === "sms") return "SMS";
+  if (value === "received") return "Delivered";
+  if (value === "not_received") return "Failed";
 
   return String(value)
     .split("_")
@@ -110,7 +117,11 @@ const formatLabel = (value) => {
     .join(" ");
 };
 
+const attemptLabel = attempt => `${formatLabel(attempt.channel)} · ${attempt.status === 'accepted' ? 'Submitted' : formatLabel(attempt.status)}`;
+const channelsFor = guest => guest.attempts.length ? guest.attempts.map(a => a.channel) : [guest.channel];
+
 const getDeliveryStatusLabel = (guest) => {
+  if (guest.attempts.length) return guest.attempts.map(attemptLabel).join(' · ');
   const channel = String(guest.channel || "").trim();
   const hasSendingChannel = channel && channel !== "-";
 
@@ -167,12 +178,16 @@ export default function EventReminderGuestList() {
   const navigate = useNavigate();
   const location = useLocation();
   const { eventId, reminderId } = useParams();
+  const [source, setSource] = useState(location.state?.reminder?.source);
+  const [revision, setRevision] = useState(0);
+  const [retryKey, setRetryKey] = useState("");
+  const [resending, setResending] = useState(null);
   const [guests, setGuests] = useState([]);
   const [eventName, setEventName] = useState(
-    location.state?.eventName || "Contribution Event"
+    location.state?.eventName || "Event"
   );
   const [reminderNumber, setReminderNumber] = useState(
-    location.state?.reminderNumber || reminderId
+    location.state?.reminderNumber || ""
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -209,7 +224,9 @@ export default function EventReminderGuestList() {
           ? guestsData.map(normalizeGuest)
           : [];
 
+        setRetryKey(responseEvent.retryKey);
         setGuests(normalizedGuests);
+        setSource(responseEvent.reminder?.source);
         setSummary(normalizeSummary(responseEvent.summary, normalizedGuests));
         setEventName(
           responseEvent.eventName ||
@@ -219,6 +236,7 @@ export default function EventReminderGuestList() {
             "Event"
         );
         setReminderNumber(
+          responseEvent.reminder?.reminderNumber ||
           response.data?.reminder?.reminderNumber ||
             response.data?.reminder?.reminder_number ||
             location.state?.reminderNumber ||
@@ -234,7 +252,26 @@ export default function EventReminderGuestList() {
     };
 
     fetchReminderGuests();
-  }, [eventId, reminderId, location.state]);
+  }, [eventId, reminderId, location.state, revision]);
+
+  const retryCount = guests.filter(guest => guest.retryKey).length;
+  const resend = async (guest) => {
+    const target = guest ? guest.name : `all ${retryCount} failed recipients across all pages and filters`;
+    if (!window.confirm(`Resend this reminder by SMS to ${target}? SMS charges may apply. This uses no additional package reminder.`)) return;
+    setResending(guest?.id || "all");
+    try {
+      const response = await api.post(
+        `/api/reminders/events/${eventId}/reminders/${reminderId}/resend`,
+        guest ? { guestId: guest.id, key: guest.retryKey } : { all: true, key: retryKey }
+      );
+      toast.success(`Queued ${response.data.queued} SMS. Refresh to check delivery.`);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not confirm the resend. Check delivery status.");
+    } finally {
+      setResending(null);
+      setRevision(n => n + 1);
+    }
+  };
 
   const filteredGuests = guests.filter((guest) => {
     const searchValue = searchTerm.toLowerCase();
@@ -246,7 +283,7 @@ export default function EventReminderGuestList() {
       statusFilter === "all" || guest.status === statusFilter;
     const matchesChannel =
       channelFilter === "all" ||
-      String(guest.channel).toLowerCase() === channelFilter;
+      channelsFor(guest).includes(channelFilter);
 
     return matchesSearch && matchesStatus && matchesChannel;
   });
@@ -258,7 +295,7 @@ export default function EventReminderGuestList() {
   const channels = Array.from(
     new Set(
       guests
-        .map((guest) => String(guest.channel || "").toLowerCase())
+        .flatMap(channelsFor)
         .filter((channel) => channel && channel !== "-")
     )
   );
@@ -463,7 +500,7 @@ export default function EventReminderGuestList() {
               </div>
             </div>
             <div class="report-title">
-              <h1>Reminder ${escapeHtml(reminderNumber)} Guest Status</h1>
+              <h1>${source === 'automatic' ? 'Automatic' : 'Manual'} reminder ${escapeHtml(reminderNumber)} · Guest status (EAT)</h1>
               <div class="meta">
                 <div><strong>Event:</strong> ${escapeHtml(eventName)}</div>
                 <div><strong>Generated:</strong> ${escapeHtml(generatedAt)}</div>
@@ -478,11 +515,11 @@ export default function EventReminderGuestList() {
               <div class="summary-value">${summary.totalGuests}</div>
             </div>
             <div class="summary-card">
-              <div class="summary-label">Received</div>
+              <div class="summary-label">Delivered</div>
               <div class="summary-value">${receivedCount}</div>
             </div>
             <div class="summary-card">
-              <div class="summary-label">Not Received</div>
+              <div class="summary-label">Failed</div>
               <div class="summary-value">${notReceivedCount}</div>
             </div>
             <div class="summary-card">
@@ -547,12 +584,16 @@ export default function EventReminderGuestList() {
               </button>
               <div>
                 <h1 className="text-2xl font-semibold text-gray-900">
-                  Reminder {reminderNumber}
+                  {source === 'automatic' ? 'Automatic' : 'Manual'} reminder {reminderNumber}
                 </h1>
                 <p className="text-sm text-gray-500 mt-1">
-                  {eventName} guest delivery status
+                  {eventName} · Guest delivery status · Times in EAT
                 </p>
               </div>
+              <button type="button" disabled={isLoading || !!resending} onClick={() => setRevision(n => n + 1)}
+                className="ml-auto inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-50">
+                <RefreshCw size={15} className={isLoading ? 'animate-spin' : ''} /> Refresh
+              </button>
             </div>
           </div>
         </div>
@@ -575,7 +616,7 @@ export default function EventReminderGuestList() {
             <div className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">Received</p>
+                  <p className="text-sm text-gray-500">Delivered</p>
                   <p className="text-2xl font-semibold text-green-700 mt-1">
                     {receivedCount}
                   </p>
@@ -588,7 +629,7 @@ export default function EventReminderGuestList() {
             <div className="bg-white rounded-lg border border-gray-200 p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-500">Not Received</p>
+                  <p className="text-sm text-gray-500">Failed</p>
                   <p className="text-2xl font-semibold text-red-700 mt-1">
                     {notReceivedCount}
                   </p>
@@ -615,6 +656,15 @@ export default function EventReminderGuestList() {
         </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4">
+          {retryCount > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="text-sm text-amber-900">SMS retries leave your package allowance unchanged. SMS charges may apply.</p>
+              <button type="button" disabled={isLoading || !!resending} onClick={() => resend()}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
+                {resending === "all" ? "Queueing…" : `Resend all failed by SMS (${retryCount})`}
+              </button>
+            </div>
+          )}
           <div className="flex flex-col lg:flex-row gap-3">
             <div className="flex-1 relative">
               <Search
@@ -635,8 +685,8 @@ export default function EventReminderGuestList() {
               className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-700"
             >
               <option value="all">All Status</option>
-              <option value="received">Received</option>
-              <option value="not_received">Not Received</option>
+              <option value="received">Delivered</option>
+              <option value="not_received">Failed</option>
               <option value="pending">Pending</option>
             </select>
             <select
@@ -769,16 +819,20 @@ export default function EventReminderGuestList() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                           <div>
-                            <p>{getDeliveryStatusLabel(guest)}</p>
-                            {/* {guest.statusText && (
-                              <p className="text-xs text-gray-400 mt-1">
-                                {guest.statusText}
-                              </p>
-                            )} */}
+                            {guest.attempts.length ? guest.attempts.map((attempt, index) => (
+                              <p key={index} className="text-xs leading-5">{attemptLabel(attempt)}</p>
+                            )) : getDeliveryStatusLabel(guest)}
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                           {formatDate(guest.sentAt)}
+                          {guest.retryKey && (
+                            <button type="button" disabled={isLoading || !!resending} onClick={() => resend(guest)}
+                              aria-label={`Resend by SMS to ${guest.name}`}
+                              className="mt-2 flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50">
+                              <RefreshCw size={13} /> {resending === guest.id ? "Queueing…" : "Resend by SMS"}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}

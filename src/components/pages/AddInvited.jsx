@@ -24,7 +24,9 @@ const AddInvited = () => {
     const fetchEvents = async () => {
       try {
         const response = await api.get("/api/getallevents");
-        setEvents(Array.isArray(response.data?.events) ? response.data.events.filter(e => e.packageSnapshot?.additionalGuests) : []);
+        setEvents(Array.isArray(response.data?.events) ? response.data.events.filter(
+          event => event.active && !event.cancelled && event.packageSnapshot?.additionalGuests
+        ) : []);
       } catch (error) {
         setEvents([]);
         toast.error(error.response?.data?.message || "Failed to load events");

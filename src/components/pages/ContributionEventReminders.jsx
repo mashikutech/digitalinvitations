@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Calendar,
@@ -8,6 +8,7 @@ import {
   Loader,
   MessageSquare,
   Search,
+  RefreshCw,
 } from "lucide-react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -41,6 +42,8 @@ const normalizeReminder = (reminder, index) => {
   return {
     id: reminder.id || reminder.reminderId || reminder._id || reminderNumber,
     number: reminderNumber,
+    source: reminder.source || "manual",
+    status: reminder.status,
     title: reminderLabel || `Reminder ${reminderNumber}`,
     message: reminder.message || reminder.reminderMessage || "",
     sentAt:
@@ -80,21 +83,24 @@ export default function ContributionEventReminders() {
   const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [filteredEvents, setFilteredEvents] = useState([]);
-  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const selectedEvent = events.find(event => event.id === params.get('event'));
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState('');
   const [reminders, setReminders] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [loadingReminders, setLoadingReminders] = useState(false);
 
   useEffect(() => {
-    document.title = "Contribution Event Reminders";
+    document.title = "View Reminders - eCards";
 
     const fetchEvents = async () => {
       setLoadingEvents(true);
 
       try {
         const response = await api.get(
-          "/api/reminders/getallevents"
+          "/api/reminders/getallevents?history=true"
         );
 
         //console.log("API Response for events:", response.data);
@@ -123,37 +129,22 @@ export default function ContributionEventReminders() {
     );
   }, [events, searchTerm]);
 
-  const fetchReminders = async (event) => {
-    setSelectedEvent(event);
+  useEffect(() => {
+    if (!selectedEvent) return;
+    const controller = new AbortController();
     setLoadingReminders(true);
     setReminders([]);
-
-    try {
-      const response = await api.get(
-        `/api/reminders/events/${event.id}/get-event-reminders`
-      );
-
-      console.log("API Response for reminders:", response.data);
-      const remindersData =
-        response.data?.reminders ||
-        response.data?.data ||
-        response.data?.event?.reminders ||
-        response.data ||
-        [];
-
-      setReminders(
-        Array.isArray(remindersData)
-          ? remindersData.map(normalizeReminder)
-          : []
-      );
-    } catch (error) {
-      const errorMessage =
-        error.response?.data?.message || "Failed to load reminders";
-      toast.error(errorMessage);
-    } finally {
-      setLoadingReminders(false);
-    }
-  };
+    setError('');
+    api.get(`/api/reminders/events/${selectedEvent.id}/get-event-reminders`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setReminders(data.reminders.map(normalizeReminder));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Could not load reminder history. Please refresh.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoadingReminders(false); });
+    return () => controller.abort();
+  }, [selectedEvent, revision]);
 
   const openReminder = (reminder) => {
     navigate(
@@ -189,7 +180,7 @@ export default function ContributionEventReminders() {
                   View Reminders
                 </h1>
                 <p className="text-sm text-gray-500 mt-1">
-                  Select a contribution event to view reminders sent to guests
+                  Select an event to see automatic and manual reminders, then open a round for guest delivery details.
                 </p>
               </div>
             </div>
@@ -237,7 +228,7 @@ export default function ContributionEventReminders() {
                       <button
                         type="button"
                         key={event.id}
-                        onClick={() => fetchReminders(event)}
+                        onClick={() => setParams({ event: event.id }, { replace: true })}
                         className={`w-full px-4 py-3 text-left border-b border-gray-100 transition-colors ${
                           isSelected
                             ? "bg-blue-50"
@@ -266,9 +257,12 @@ export default function ContributionEventReminders() {
                       {selectedEvent ? getEventName(selectedEvent) : "No event selected"}
                     </h2>
                   </div>
-                  <div className="w-11 h-11 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <MessageSquare size={22} className="text-blue-600" />
-                  </div>
+                  {selectedEvent && (
+                    <button disabled={loadingReminders} onClick={() => setRevision(n => n + 1)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-50">
+                      <RefreshCw size={15} className={loadingReminders ? 'animate-spin' : ''} /> Refresh
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -287,6 +281,8 @@ export default function ContributionEventReminders() {
                   <Loader size={28} className="animate-spin mx-auto text-blue-600" />
                   <p className="mt-3 text-sm text-gray-500">Loading reminders...</p>
                 </div>
+              ) : error ? (
+                <p role="alert" className="rounded-lg bg-rose-50 p-4 text-rose-800">{error}</p>
               ) : reminders.length === 0 ? (
                 <div className="bg-white rounded-xl border border-gray-200 p-12 text-center">
                   <MessageSquare size={48} className="mx-auto text-gray-400 mb-4" />
@@ -298,7 +294,7 @@ export default function ContributionEventReminders() {
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   {reminders.map((reminder) => (
                     <button
                       type="button"
@@ -310,10 +306,14 @@ export default function ContributionEventReminders() {
                         <div>
                           <h3 className="text-lg font-semibold text-gray-900">
                             {reminder.title}
+                            <span className={`ml-2 inline-block rounded-full px-2 py-1 align-middle text-xs font-medium ${reminder.source === 'automatic' ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'}`}>
+                              {reminder.source === 'automatic' ? 'Automatic' : 'Manual'}
+                            </span>
                           </h3>
                           <div className="flex items-center gap-1.5 text-sm text-gray-500 mt-2">
                             <Clock size={15} />
-                            <span>{formatDate(reminder.sentAt)}</span>
+                            <span>{reminder.status === 'processing' ? 'Sending · ' : reminder.status === 'failed' ? 'Attempted · ' : ''}
+                              {new Date(reminder.sentAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Dar_es_Salaam' })} EAT</span>
                           </div>
                         </div>
                         <ChevronRight size={20} className="text-gray-400" />
@@ -325,26 +325,26 @@ export default function ContributionEventReminders() {
                         </p>
                       )}
 
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-5">
-                        <div className="bg-gray-50 rounded-lg p-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-5">
+                        <div className="bg-gray-50 rounded-lg p-2">
                           <p className="text-xs text-gray-500">Guests</p>
                           <p className="text-lg font-semibold text-gray-900">
                             {reminder.totalGuests}
                           </p>
                         </div>
-                        <div className="bg-green-50 rounded-lg p-3">
-                          <p className="text-xs text-green-700">Sent</p>
+                        <div className="bg-green-50 rounded-lg p-2">
+                          <p className="text-xs text-green-700">Delivered</p>
                           <p className="text-lg font-semibold text-green-700">
                             {reminder.sentCount}
                           </p>
                         </div>
-                        <div className="bg-red-50 rounded-lg p-3">
+                        <div className="bg-red-50 rounded-lg p-2">
                           <p className="text-xs text-red-700">Failed</p>
                           <p className="text-lg font-semibold text-red-700">
                             {reminder.failedCount}
                           </p>
                         </div>
-                        <div className="bg-yellow-50 rounded-lg p-3">
+                        <div className="bg-yellow-50 rounded-lg p-2">
                           <p className="text-xs text-yellow-700">Pending</p>
                           <p className="text-lg font-semibold text-yellow-700">
                             {reminder.pendingCount}
