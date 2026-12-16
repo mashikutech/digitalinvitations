@@ -18,6 +18,7 @@ import {
   ChevronRight,
   HandCoins,
   BellRing,
+  Building2,
   MessageSquareText
 } from "lucide-react";
 
@@ -26,7 +27,7 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
   const [hoveredItem, setHoveredItem] = useState(null);
 
   //dealing with permissions
-  const { permissions } = usePermissions();
+  const { permissions, isSystemOwner } = usePermissions();
   const canViewDashboard = hasPermission(permissions, 'dashboard_view');
   const canViewEvents = hasPermission(permissions, 'event_view');
   const canAddEvent = hasPermission(permissions, 'event_add');
@@ -111,6 +112,12 @@ useEffect(() => {
     children: [
       { title: "Check-in Logs", path: "/qr/logs" },
     ],
+  }] : []),
+
+  ...(isSystemOwner ? [{
+    title: "Owners",
+    icon: <Building2 size={20} />,
+    path: "/owners",
   }] : []),
 
   // Users

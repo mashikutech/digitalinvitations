@@ -8,6 +8,8 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 import Login from './components/auth/Login';
+import OwnerRoute from './components/auth/OwnerRoute';
+import Owners from './components/pages/Owners';
 import Register from './components/auth/Register';
 import ForgotPassword from './components/auth/ForgotPassword';
 import ProtectedRoute from './components/auth/ProtectedRoutes';
@@ -71,12 +73,6 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
-  const handleRegister = () => {
-    //console.log('User registered!');
-  };
-
-  
-
    const handleLogout = () => {
     clearSession();
     window.location.href = "/login"; // or use navigate()
@@ -90,7 +86,7 @@ function App() {
   });
 
  useEffect(() => {
-  const publicPaths = ['/login', '/forgot-password','/reset-password','/newcontract'];
+  const publicPaths = ['/login', '/forgot-password','/reset-password'];
   const currentPath = window.location.pathname;
 
   if (!publicPaths.includes(currentPath)) {
@@ -129,7 +125,8 @@ useEffect(() => {
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/newcontract" element={<Register onRegister={handleRegister} />} />
+        <Route path="/owners" element={<ProtectedRoute><OwnerRoute><Owners /></OwnerRoute></ProtectedRoute>} />
+        <Route path="/newcontract" element={<ProtectedRoute><OwnerRoute><Register /></OwnerRoute></ProtectedRoute>} />
 
         <Route path="/dashboard" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/events" element={<ProtectedRoute><AllEvents /></ProtectedRoute>} />
