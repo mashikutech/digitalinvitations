@@ -25,7 +25,7 @@ const AddInvited = () => {
       try {
         const response = await api.get("/api/getallevents");
         setEvents(Array.isArray(response.data?.events) ? response.data.events.filter(
-          event => event.active && !event.cancelled && event.packageSnapshot?.additionalGuests
+          event => event.active && !event.cancelled
         ) : []);
       } catch (error) {
         setEvents([]);
@@ -97,6 +97,8 @@ const AddInvited = () => {
     }
   };
 
+  const cardPrice = events.find(event => event.id === selectedEvent)?.packageSnapshot?.price;
+
   return (
     <Layout>
       <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6">
@@ -140,11 +142,11 @@ const AddInvited = () => {
                   </option>
                 ))}
               </select>
-              {selectedEvent && <p className="mt-2 text-sm text-slate-600">
-                Each additional card costs TSh {events.find(e => e.id === selectedEvent)?.packageSnapshot.price.toLocaleString('en-US')}.
+              {cardPrice != null && <p className="mt-2 text-sm text-slate-600">
+                Each additional card costs TSh {cardPrice.toLocaleString('en-US')}.
               </p>}
               {!loadingEvents && events.length === 0 && (
-                <p className="mt-2 text-sm text-amber-600">No events with additional guest registration are available.</p>
+                <p className="mt-2 text-sm text-amber-600">No active invitation events are available.</p>
               )}
             </div>
 
