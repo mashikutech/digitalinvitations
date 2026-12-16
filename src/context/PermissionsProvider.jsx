@@ -27,7 +27,11 @@ export function PermissionsProvider({ children }) {
     try {
       const { data } = await api.get('/api/allen');
       if (current !== request.current || token !== localStorage.getItem('token')) return [];
-      if (data.canManagePackages === true) setPackageSession(token);
+      // Older permission responses identify owners through system ownership or billing.
+      const owner = data.isSystemOwner === true || data.billing?.canPay === true;
+      if (data.canManagePackages === true || (data.canManagePackages === undefined && owner)) {
+        setPackageSession(token);
+      }
       if (data.isSystemOwner === true) setOwnerSession(token);
       setBilling(data.billing);
       const fetched = data.permissions || [];
