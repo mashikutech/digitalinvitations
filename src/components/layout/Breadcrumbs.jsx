@@ -15,6 +15,8 @@ const contributionReminders = { label: "View Reminders", path: "/contributions/v
 
 const routes = [
   dashboard, events, users, templates, contributions,
+  { path: "/subscription", label: "Subscription" },
+  { path: "/admin/subscriptions", label: "Subscriptions" },
   { path: "/owners", label: "Owners" },
   { path: "/newcontract", parent: { path: "/owners", label: "Owners" }, label: "Register" },
   { path: "/events/create", parent: events, label: "Create Invitation" },

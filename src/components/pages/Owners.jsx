@@ -18,8 +18,12 @@ export default function Owners() {
   useEffect(() => {
     document.title = 'Owners - eCards';
     const controller = new AbortController();
-    api.get('/api/owners', { signal: controller.signal })
-      .then(({ data }) => setOwners(data.owners))
+    const options = { signal: controller.signal };
+    Promise.all([api.get('/api/owners', options), api.get('/api/admin/subscriptions', options)])
+      .then(([accounts, billing]) => {
+        const byTenant = new Map(billing.data.subscriptions.map(row => [row.tenantId, row]));
+        setOwners(accounts.data.owners.map(owner => ({ ...owner, subscription: byTenant.get(owner.id) })));
+      })
       .catch(err => {
         if (!controller.signal.aborted) setError(err.response?.data?.message || 'Could not load owners.');
       });
@@ -60,6 +64,7 @@ export default function Owners() {
             <h1 className="text-2xl font-semibold tracking-tight">Owners</h1>
             <p className="mt-1 text-sm text-slate-600">Manage access for registered event owners. Staff accounts are managed separately.</p>
           </div>
+          <Link to="/admin/subscriptions" className="text-sm font-medium text-blue-700 hover:underline">View subscriptions</Link>
           <Link to="/newcontract" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
             <Plus size={17} /> Register owner
           </Link>
@@ -95,7 +100,8 @@ export default function Owners() {
                       <th className="px-4 py-3 sm:px-6">Owner</th>
                       <th className="hidden px-3 py-3 lg:table-cell">Phone number</th>
                       <th className="hidden px-3 py-3 lg:table-cell">Email</th>
-                      <th className="px-2 py-3">Status</th>
+                      <th className="px-2 py-3">Account</th>
+                      <th className="px-3 py-3">Subscription</th>
                       <th className="px-3 py-3 text-right sm:px-6">Access</th>
                     </tr>
                   </thead>
@@ -115,6 +121,14 @@ export default function Owners() {
                             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${enabled ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-700'}`}>
                               {enabled ? 'Active' : 'Inactive'}
                             </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-4">
+                            {owner.subscription?.status || 'Unpaid'}
+                            {owner.subscription?.endDate && (
+                              <div className="text-xs text-slate-500">
+                                {new Date(owner.subscription.endDate).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Dar_es_Salaam' })}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-4 text-right sm:px-6">
                             <button disabled={pending !== null} aria-label={`${action} ${nameOf(owner)}`} onClick={() => changeStatus(owner)}

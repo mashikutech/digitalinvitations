@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { usePermissions } from "../../context/PermissionContext";
 import Breadcrumbs from "./Breadcrumbs";
 import Sidebar from "./Sidebar";
 import { LogOut, Menu } from "lucide-react";
@@ -6,6 +7,8 @@ import { Link } from "react-router-dom";
 import { getProfile } from "../../utils/session";
 
 const Layout = ({ children, breadcrumbLabel }) => {
+  const { billing } = usePermissions();
+  const remaining = Math.ceil((Date.parse(billing?.endDate) - Date.now()) / 86400000);
   const { firstName, lastName, email } = getProfile();
   const name = [firstName, lastName].filter(Boolean).join(" ");
 
@@ -60,6 +63,14 @@ const Layout = ({ children, breadcrumbLabel }) => {
 
         {/* Content area */}
         <main className="flex-1 overflow-y-auto bg-gray-100 p-4">
+          {billing?.canPay && billing.status === 'Active' && remaining <= 7 && (
+            <div role="status" className={`mx-auto mb-3 flex max-w-7xl flex-wrap justify-between gap-2 rounded-lg p-3 text-sm ${
+              remaining <= 1 ? 'bg-rose-50 text-rose-800' : remaining <= 3 ? 'bg-amber-50 text-amber-900' : 'bg-blue-50 text-blue-800'
+            }`}>
+              <span>{remaining <= 1 ? 'Your subscription expires within 24 hours.' : `Your subscription expires in ${remaining} days.`}</span>
+              <Link to="/subscription" className="font-semibold underline">Renew now</Link>
+            </div>
+          )}
           {children}
         </main>
       </div>

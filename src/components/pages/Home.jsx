@@ -176,6 +176,7 @@ function RecentEvents({ events }) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { billing } = usePermissions();
   const [stats, setStats] = useState(null);
   const [events, setEvents] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -232,6 +233,12 @@ export default function Dashboard() {
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
+        {billing?.canPay && billing.endDate && (
+          <Link to="/subscription" className="flex flex-wrap justify-between gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm">
+            <span>Subscription ends {new Date(billing.endDate).toLocaleDateString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', dateStyle: 'medium' })}</span>
+            <span className="font-medium text-blue-700">Renew subscription →</span>
+          </Link>
+        )}
         {error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</p>}
         {loading && !stats && <p role="status" className="py-16 text-center text-sm text-slate-500">Loading dashboard…</p>}
         {stats && <Overview stats={stats} />}

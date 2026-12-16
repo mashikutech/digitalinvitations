@@ -18,6 +18,7 @@ import {
   ChevronRight,
   HandCoins,
   BellRing,
+  CreditCard,
   Building2,
   MessageSquareText
 } from "lucide-react";
@@ -27,7 +28,7 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
   const [hoveredItem, setHoveredItem] = useState(null);
 
   //dealing with permissions
-  const { permissions, isSystemOwner } = usePermissions();
+  const { permissions, isSystemOwner, billing } = usePermissions();
   const canViewDashboard = hasPermission(permissions, 'dashboard_view');
   const canViewEvents = hasPermission(permissions, 'event_view');
   const canAddEvent = hasPermission(permissions, 'event_add');
@@ -120,6 +121,12 @@ useEffect(() => {
     path: "/owners",
   }] : []),
 
+  ...(isSystemOwner || billing?.canPay ? [{
+    title: isSystemOwner ? 'Subscriptions' : 'Subscription',
+    icon: <CreditCard size={20} />,
+    path: isSystemOwner ? '/admin/subscriptions' : '/subscription',
+  }] : []),
+
   // Users
   ...((canViewUsers || canAddUser) ? [{
     title: "Users",
@@ -172,7 +179,7 @@ useEffect(() => {
       </div>
 
       <nav className="mt-6">
-        {menuItems.map((item, index) => (
+        {menuItems.filter(item => !billing || ['Active', 'Exempt'].includes(billing.status) || item.path === '/subscription').map((item, index) => (
           <div
             key={index}
             className="relative group"

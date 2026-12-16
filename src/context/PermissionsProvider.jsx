@@ -7,12 +7,14 @@ export function PermissionsProvider({ children }) {
   const [loading, setLoading] = useState(() => !!localStorage.getItem('token'));
   const [ownerSession, setOwnerSession] = useState(null);
   const [error, setError] = useState(null);
+  const [billing, setBilling] = useState(null);
   const request = useRef(0);
 
   const refreshPermissions = useCallback(async () => {
     const token = localStorage.getItem('token');
     const current = ++request.current;
     setOwnerSession(null);
+    setBilling(null);
     setError(null);
     setLoading(!!token);
     if (!token) {
@@ -24,6 +26,7 @@ export function PermissionsProvider({ children }) {
       const { data } = await api.get('/api/allen');
       if (current !== request.current || token !== localStorage.getItem('token')) return [];
       if (data.isSystemOwner === true) setOwnerSession(token);
+      setBilling(data.billing);
       const fetched = data.permissions || [];
       setPermissions(fetched);
       return fetched;
@@ -47,9 +50,32 @@ export function PermissionsProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [refreshPermissions]);
 
+  useEffect(() => {
+    const interceptor = api.interceptors.response.use(undefined, err => {
+      if (err.response?.status === 402 && err.response.data?.code === 'SUBSCRIPTION_REQUIRED') {
+        setBilling(err.response.data.billing);
+      }
+      return Promise.reject(err);
+    });
+    return () => api.interceptors.response.eject(interceptor);
+  }, []);
+
+  useEffect(() => {
+    if (billing?.status !== 'Active' || !billing.endDate) return;
+    const check = () => {
+      if (Date.now() >= Date.parse(billing.endDate)) refreshPermissions();
+    };
+    const timer = setInterval(check, 30000);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [billing, refreshPermissions]);
+
   const isSystemOwner = !!ownerSession && ownerSession === localStorage.getItem('token');
   return (
-    <PermissionsContext.Provider value={{ permissions, isSystemOwner, loading, error, refreshPermissions }}>
+    <PermissionsContext.Provider value={{ permissions, isSystemOwner, billing, loading, error, refreshPermissions }}>
       {children}
     </PermissionsContext.Provider>
   );
