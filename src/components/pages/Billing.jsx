@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { CreditCard, LoaderCircle, RefreshCw } from 'lucide-react';
+import { CreditCard, LoaderCircle, MessageSquareText, RefreshCw } from 'lucide-react';
 import Layout from '../layout/Layout';
 import { usePermissions } from '../../context/PermissionContext';
 import api from '../../utils/api';
@@ -236,8 +236,11 @@ export function BillingAdmin() {
   return (
     <Layout>
       <div className={wrapper}>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Subscriptions</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="mr-auto text-2xl font-semibold tracking-tight">Subscriptions</h1>
+          <Link to="/admin/subscriptions/reminders" className={secondary + ' flex items-center gap-2'}>
+            <MessageSquareText size={16} /> SMS reminders
+          </Link>
           <button className={secondary + ' flex items-center gap-2'} onClick={load} disabled={busy}>
             <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> Refresh
           </button>

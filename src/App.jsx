@@ -9,6 +9,7 @@ import "react-toastify/dist/ReactToastify.css";
 
 import Login from './components/auth/Login';
 import OwnerRoute from './components/auth/OwnerRoute';
+import SubscriptionReminders from './components/pages/SubscriptionReminders';
 import { SubscriptionPage, BillingAdmin } from './components/pages/Billing';
 import Owners from './components/pages/Owners';
 import Register from './components/auth/Register';
@@ -127,6 +128,7 @@ useEffect(() => {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/subscription" element={<ProtectedRoute><SubscriptionPage /></ProtectedRoute>} />
+        <Route path="/admin/subscriptions/reminders" element={<ProtectedRoute><OwnerRoute><SubscriptionReminders /></OwnerRoute></ProtectedRoute>} />
         <Route path="/admin/subscriptions" element={<ProtectedRoute><OwnerRoute><BillingAdmin /></OwnerRoute></ProtectedRoute>} />
         <Route path="/owners" element={<ProtectedRoute><OwnerRoute><Owners /></OwnerRoute></ProtectedRoute>} />
         <Route path="/newcontract" element={<ProtectedRoute><OwnerRoute><Register /></OwnerRoute></ProtectedRoute>} />
