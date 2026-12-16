@@ -1,3 +1,4 @@
+import ScheduledReminders from './ScheduledReminders';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Layout from '../layout/Layout';
@@ -1215,6 +1216,8 @@ setTimeout(() => {
                 <h3 className="text-md font-semibold text-gray-800 mb-2">Description</h3>
                 <p className="text-gray-700 bg-gray-50 p-3 rounded text-sm">{event.description}</p>
               </div>
+
+              <ScheduledReminders event={event} />
 
               <div>
                 <h3 className="text-md font-semibold text-gray-800 mb-3">Guest List ({event.totalGuests} guests)</h3>
