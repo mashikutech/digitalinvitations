@@ -1,3 +1,4 @@
+import useNavigationRoute from "./useNavigationRoute";
 import { useState, useEffect, useRef } from "react";
 import logoUrl from "../../assets/mashikutech logo.png";
 import { Link } from "react-router-dom";
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 
 const Sidebar = ({ isExpanded, setIsExpanded }) => {
+  const { route } = useNavigationRoute();
   const [hoveredItem, setHoveredItem] = useState(null);
   const hoverTimer = useRef(null);
 
@@ -146,6 +148,17 @@ useEffect(() => {
   : item);
 
 
+  // Prefer the exact destination, then the closest linked breadcrumb.
+  const destinations = new Set(menuItems.flatMap(item =>
+    item.children ? item.children.map(child => child.path) : [item.path]
+  ));
+  const activePath = [route.path, route.section?.path, route.parent?.path]
+    .find(path => destinations.has(path));
+  const current = path => path === activePath ? (path === route.path ? 'page' : 'location') : undefined;
+  const submenuStyle = path => `block w-full px-4 py-2 text-left ${path === activePath
+    ? 'bg-blue-600 font-semibold text-white'
+    : 'hover:bg-gray-700 focus-visible:bg-gray-700'}`;
+
   return (
    <div
   className={`h-screen bg-gray-900 text-white transition-all duration-300 fixed md:relative top-0 left-0 z-20
@@ -193,7 +206,12 @@ useEffect(() => {
               {isExpanded && <span>{item.title}</span>}
             </>
           );
-          const style = "flex items-center gap-3 w-full px-4 py-3 hover:bg-gray-800 focus-visible:bg-gray-800";
+          const active = item.children
+            ? item.children.some(child => child.path === activePath) || route.parent?.label === item.title
+            : item.path === activePath;
+          const style = `flex items-center gap-3 w-full px-4 py-3 ${active
+            ? 'bg-blue-600 font-semibold text-white shadow-[inset_4px_0_0_#93c5fd]'
+            : 'hover:bg-gray-800 focus-visible:bg-gray-800'}`;
           return (
             <div
               key={item.title}
@@ -211,7 +229,7 @@ useEffect(() => {
               }}
             >
               {item.path ? (
-                <Link to={item.path} aria-label={item.title} className={style}>{content}</Link>
+                <Link to={item.path} aria-current={current(item.path)} aria-label={item.title} className={style}>{content}</Link>
               ) : (
                 <button type="button" aria-label={item.title} aria-expanded={open}
                   onClick={() => showItem(item.title)} className={style}>
@@ -227,11 +245,11 @@ useEffect(() => {
                   <div className="min-w-[200px] rounded-lg border border-gray-700 bg-gray-800 py-2 shadow-lg">
                     {item.children ? item.children.map(child => (
                       <Link key={child.path} to={child.path} onClick={() => showItem(null)}
-                        className="block w-full px-4 py-2 text-left hover:bg-gray-700 focus-visible:bg-gray-700">
+                        aria-current={current(child.path)} className={submenuStyle(child.path)}>
                         {child.title}
                       </Link>
                     )) : (
-                      <Link to={item.path} tabIndex={-1} className="block px-4 py-2">{item.title}</Link>
+                      <Link to={item.path} tabIndex={-1} className={submenuStyle(item.path)}>{item.title}</Link>
                     )}
                   </div>
                 </div>
