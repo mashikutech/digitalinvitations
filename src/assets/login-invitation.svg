@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 600" fill="none">
+  <defs>
+    <linearGradient id="sky" x2=".8" y2="1">
+      <stop stop-color="#10204f"/><stop offset=".58" stop-color="#214aac"/><stop offset="1" stop-color="#102963"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="1" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f7e8cc"/>
+    </linearGradient>
+    <linearGradient id="silk" x2=".4" y2="1">
+      <stop stop-color="#629fff"/><stop offset="1" stop-color="#2450bb"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".85" y2="1">
+      <stop stop-color="#ffecad"/><stop offset=".5" stop-color="#d59a46"/><stop offset="1" stop-color="#ffe6a3"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="220%">
+      <feDropShadow dx="2" dy="16" stdDeviation="15" flood-color="#040f38" flood-opacity=".48"/>
+    </filter>
+    <path id="spark" d="M0-13Q1-1 10 0Q1 1 0 13Q-1 1-10 0Q-1-1 0-13" fill="#ffe2a1"/>
+    <g id="sprig" stroke="#dcac61" stroke-width="1.4">
+      <path d="M0 0Q-39-21-48-72"/>
+      <path fill="#e8bf79" d="M-12-9Q-27-11-37-5Q-25-2-12-9M-25-23Q-43-28-51-24Q-42-17-25-23M-37-41Q-55-47-59-55Q-44-53-37-41M-16-12Q-12-27-18-36Q-23-25-16-12M-31-31Q-24-42-29-55Q-37-44-31-31M-45-61Q-56-75-48-84Q-40-74-45-61"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h520v600H0z"/>
+  <g stroke="#a4c9ff" opacity=".28">
+    <circle cx="-22" cy="6" r="170"/><circle cx="-22" cy="6" r="184"/>
+    <circle cx="518" cy="590" r="165"/><circle cx="518" cy="590" r="180"/>
+    <circle cx="260" cy="300" r="223" stroke-dasharray="2 7"/>
+  </g>
+  <g fill="#8dbaff" opacity=".12"><circle cx="260" cy="300" r="204"/><circle cx="260" cy="300" r="181"/></g>
+  <use href="#spark" x="115" y="129"/><use href="#spark" x="423" y="177"/>
+  <use href="#spark" x="80" y="432"/><use href="#spark" x="373" y="491"/>
+  <use href="#spark" x="325" y="79"/>
+  <g fill="#ffd898"><circle cx="98" cy="161" r="3"/><circle cx="397" cy="107" r="3"/><circle cx="454" cy="375" r="3"/><circle cx="128" cy="501" r="3"/><circle cx="254" cy="527" r="2"/></g>
+  <g transform="rotate(-8 260 300)">
+    <use href="#sprig" transform="translate(137 338) scale(1.45) rotate(8)"/>
+    <use href="#sprig" transform="translate(384 338) scale(-1.45 1.45) rotate(8)"/>
+    <g filter="url(#shadow)">
+      <path d="M108 270 247 146Q260 134 273 146L412 270V448H108Z" fill="#173881" stroke="#71acff" stroke-width="3"/>
+      <rect x="140" y="138" width="240" height="272" rx="6" fill="url(#paper)"/>
+      <rect x="150" y="148" width="220" height="252" rx="3" stroke="#d4aa6a"/>
+      <use href="#sprig" transform="translate(257 210) scale(.52)"/>
+      <use href="#sprig" transform="translate(263 210) scale(-.52 .52)"/>
+      <path fill="#bf863c" d="M260 201C236 184 256 179 260 188C264 179 284 184 260 201"/>
+      <text x="260" y="254" text-anchor="middle" font-family="Georgia,serif" font-size="30" font-style="italic" fill="#182e63">You're invited</text>
+      <path stroke="#c59b58" d="M209 277H311M227 290H293"/>
+      <path d="M107 269 260 364 413 269V441Q413 451 403 451H117Q107 451 107 441Z" fill="url(#silk)"/>
+      <path d="M108 270 260 364 412 270" stroke="#b2d4ff" stroke-width="2"/>
+      <path d="M108 445 247 343Q260 333 273 343L412 445Q410 452 403 452H117Q110 452 108 445" fill="#2855c0"/>
+      <path d="M108 445 247 347Q260 337 273 347L412 445Q410 452 403 452H117Q110 452 108 445" fill="url(#silk)" stroke="#83b2ff"/>
+    </g>
+    <circle cx="260" cy="362" r="29" fill="#143982" opacity=".45"/>
+    <circle cx="260" cy="358" r="29" fill="url(#gold)"/>
+    <circle cx="260" cy="358" r="23" stroke="#ad7538" stroke-width="1.5"/>
+    <text x="260" y="366" text-anchor="middle" font-family="Georgia,serif" font-size="23" font-style="italic" fill="#754816">eC</text>
+  </g>
+</svg>
