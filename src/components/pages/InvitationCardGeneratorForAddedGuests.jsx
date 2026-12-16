@@ -328,7 +328,7 @@ const CardDesigner = () => {
     // Remove time from today's date to compare only the date
     today.setHours(0, 0, 0, 0);
 
-    return event.cancelled === false && eventDay >= today;
+    return event.packageSnapshot?.additionalGuests && event.cancelled === false && eventDay >= today;
   })
   .map(event => (
     <option key={event.id} value={event.id}>

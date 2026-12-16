@@ -211,7 +211,7 @@ const EventDetails = () => {
       setGuests(prevGuests => 
         prevGuests.map(guest => 
           guest.id === guestId 
-            ? { ...guest, [field]: value }
+            ? { ...guest, [field]: value, callAttempts: response.data.updatedGuest.callAttempts }
             : guest
         )
       );
@@ -582,8 +582,8 @@ setTimeout(() => {
 
   // Render action buttons for calls - HIDDEN for Not Dealt events
   const renderCallActionButtons = (guest, field) => {
-    // Don't show call buttons for Not Dealt events
-    if (isNotDealtEvent(event)) {
+    if (isNotDealtEvent(event) || (guest.callAttempts || 0) >= pkg.calls ||
+        ['Accepted', 'Declined'].includes(guest.rsvpStatus)) {
       const currentStatus = guest[field] || 'Not Called';
       return (
         <span className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${
@@ -623,183 +623,28 @@ setTimeout(() => {
           </button>
         </div>
         <span className="text-xs text-gray-500 text-center">
-          {currentStatus === 'Not Called' ? 'Not Called' : currentStatus}
+          {currentStatus} · {guest.callAttempts || 0}/{pkg.calls}
         </span>
       </div>
     );
   };
 
-  // Render status columns based on package
-  const renderStatusColumns = () => {
-    const packageName = event?.packagename || 'Basic';
-    
-    switch (packageName) {
-      case 'Basic':
-        return (
-          <>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
-          </>
-        );
-      
-      case 'Standard':
-        return (
-          <>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Call Status</th>
-          </>
-        );
-      
-      case 'Pro':
-        return (
-          <>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Reminder 1</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Call Status</th>
-          </>
-        );
-      
-      case 'Elite':
-        return (
-          <>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Reminder 1</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Reminder 2</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Call Status</th>
-          </>
-        );
-      
-      default:
-        return (
-          <>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">RSVP Status</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Channel</th>
-            <th className="text-left py-1 px-2 text-gray-700 font-medium text-sm">Status</th>
-          </>
-        );
-    }
-  };
-
-  // Render status cells based on package
-  const renderStatusCells = (guest) => {
-    const packageName = event?.packagename || 'Basic';
-    
-    // Note: Assuming the backend will provide these fields:
-    // smsSent -> invitationSmsSent, invitationWhatsappSent
-    // Remainder1Sent -> reminder1SmsSent, reminder1WhatsappSent
-    // Remainder2Sent -> reminder2SmsSent, reminder2WhatsappSent
-    
-    switch (packageName) {
-      case 'Basic':
-        return (
-          <>
-            <td className="py-2 px-2">
-              {renderRSVPStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestChannel(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestStatus(guest)}
-            </td>
-          </>
-        );
-      
-      case 'Standard':
-        return (
-          <>
-            <td className="py-2 px-2">
-              {renderRSVPStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestChannel(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderCallActionButtons(guest, 'callStatus')}
-            </td>
-          </>
-        );
-      
-      case 'Pro':
-        return (
-          <>
-            <td className="py-2 px-2">
-              {renderRSVPStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestChannel(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.reminder1SmsSent || guest.Remainder1Sent,
-                guest.reminder1WhatsappSent
-              )}
-            </td>
-            <td className="py-2 px-2">
-              {renderCallActionButtons(guest, 'callStatus')}
-            </td>
-          </>
-        );
-      
-      case 'Elite':
-        return (
-          <>
-            <td className="py-2 px-2">
-              {renderRSVPStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestChannel(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.reminder1SmsSent || guest.Remainder1Sent,
-                guest.reminder1WhatsappSent
-              )}
-            </td>
-            <td className="py-2 px-2">
-              {renderChannelStatus(
-                guest.reminder2SmsSent || guest.Remainder2Sent,
-                guest.reminder2WhatsappSent
-              )}
-            </td>
-            <td className="py-2 px-2">
-              {renderCallActionButtons(guest, 'callStatus')}
-            </td>
-          </>
-        );
-      
-      default:
-        return (
-          <>
-            <td className="py-2 px-2">
-              {renderRSVPStatus(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestChannel(guest)}
-            </td>
-            <td className="py-2 px-2">
-              {renderGuestStatus(guest)}
-            </td>
-          </>
-        );
-    }
-  };
+  const pkg = event?.packageSnapshot || {};
+  const reminders = Array.from({ length: pkg.reminders || 0 }, (_, i) => i + 1);
+  const renderStatusColumns = () => getPdfStatusColumns().map(label => (
+    <th key={label} className="text-left py-1 px-2 text-gray-700 font-medium text-sm">{label}</th>
+  ));
+  const renderStatusCells = guest => (
+    <>
+      {pkg.rsvp && <td className="py-2 px-2">{renderRSVPStatus(guest)}</td>}
+      <td className="py-2 px-2">{renderGuestChannel(guest)}</td>
+      <td className="py-2 px-2">{renderGuestStatus(guest)}</td>
+      {reminders.map(n => <td key={n} className="py-2 px-2">{renderChannelStatus(
+        guest[`reminder${n}SmsSent`] || guest[`Remainder${n}Sent`], guest[`reminder${n}WhatsappSent`]
+      )}</td>)}
+      {pkg.calls > 0 && <td className="py-2 px-2">{renderCallActionButtons(guest, 'callStatus')}</td>}
+    </>
+  );
 
   const getEventStatusLabel = () => {
     if (event.cancelled) return "Cancelled";
@@ -816,64 +661,15 @@ setTimeout(() => {
 
   const getCallStatusLabel = (guest) => guest.callStatus || "Not Called";
 
-  const getPdfStatusColumns = () => {
-    const packageName = event?.packagename || "Basic";
-
-    switch (packageName) {
-      case "Basic":
-        return ["RSVP Status", "Channel", "Status"];
-      case "Standard":
-        return ["RSVP Status", "Channel", "Status", "Call Status"];
-      case "Pro":
-        return ["RSVP Status", "Channel", "Status", "Reminder 1", "Call Status"];
-      case "Elite":
-        return [
-          "RSVP Status",
-          "Channel",
-          "Status",
-          "Reminder 1",
-          "Reminder 2",
-          "Call Status",
-        ];
-      default:
-        return ["RSVP Status", "Channel", "Status"];
-    }
-  };
-
-  const getPdfStatusValues = (guest) => {
-    const packageName = event?.packagename || "Basic";
-    const channel = guest.channel || "N/A";
-    const deliveryStatus = guest.status || "N/A";
-    const reminder1Status = getChannelStatusLabel(
-      guest.reminder1SmsSent || guest.Remainder1Sent,
-      guest.reminder1WhatsappSent
-    );
-    const reminder2Status = getChannelStatusLabel(
-      guest.reminder2SmsSent || guest.Remainder2Sent,
-      guest.reminder2WhatsappSent
-    );
-    const rsvpStatus = guest.rsvpStatus || "Pending";
-
-    switch (packageName) {
-      case "Basic":
-        return [rsvpStatus, channel, deliveryStatus];
-      case "Standard":
-        return [rsvpStatus, channel, deliveryStatus, getCallStatusLabel(guest)];
-      case "Pro":
-        return [rsvpStatus, channel, deliveryStatus, reminder1Status, getCallStatusLabel(guest)];
-      case "Elite":
-        return [
-          rsvpStatus,
-          channel,
-          deliveryStatus,
-          reminder1Status,
-          reminder2Status,
-          getCallStatusLabel(guest),
-        ];
-      default:
-        return [rsvpStatus, channel, deliveryStatus];
-    }
-  };
+  const getPdfStatusColumns = () => [
+    ...(pkg.rsvp ? ['RSVP Status'] : []), 'Channel', 'Status',
+    ...reminders.map(n => `Reminder ${n}`), ...(pkg.calls ? ['Call Status'] : []),
+  ];
+  const getPdfStatusValues = guest => [
+    ...(pkg.rsvp ? [guest.rsvpStatus || 'Pending'] : []), guest.channel || 'N/A', guest.status || 'N/A',
+    ...reminders.map(n => getChannelStatusLabel(guest[`reminder${n}SmsSent`], guest[`reminder${n}WhatsappSent`])),
+    ...(pkg.calls ? [getCallStatusLabel(guest)] : []),
+  ];
 
   const handleExportPdf = () => {
     if (guests.length === 0) {
@@ -1176,7 +972,7 @@ setTimeout(() => {
               <div class="summary-label">Double Invitations</div>
               <div class="summary-value">${doubleInvitationCount}</div>
             </div>
-            <div class="summary-card">
+            ${pkg.rsvp ? `            <div class="summary-card">
               <div class="summary-label">Accepted</div>
               <div class="summary-value">${acceptedCount}</div>
             </div>
@@ -1188,6 +984,7 @@ setTimeout(() => {
               <div class="summary-label">Pending</div>
               <div class="summary-value">${pendingCount}</div>
             </div>
+` : ''}
           </div>
 
           <table>
@@ -1279,7 +1076,7 @@ setTimeout(() => {
               <ArrowLeft size={17} /> All events
             </Link>
             <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-              {!isEventNotDealt && !event.cancelled && canViewReports && (
+              {!isEventNotDealt && !event.cancelled && pkg.attendance && canViewReports && (
                 <Link to={`/events/reports/${id}`}
                   className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
                   <ChartColumn size={16} /> View report
@@ -1334,7 +1131,7 @@ setTimeout(() => {
 
               <div className="mb-5 flex flex-wrap items-center gap-2">
                 <h1 className="mr-1 text-2xl font-semibold tracking-tight text-slate-900 [overflow-wrap:anywhere]">{event.eventName}</h1>
-                {event.packagename && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{event.packagename}</span>}
+                {event.packagename && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{event.packagename}{pkg.price && ` · TSh ${pkg.price.toLocaleString('en-US')} / card`}</span>}
                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
                   event.cancelled ? 'bg-red-100 text-red-800' : 
                   isEventNotDealt ? 'bg-orange-100 text-orange-800' :
@@ -1486,6 +1283,7 @@ setTimeout(() => {
                                   >
                                     {resendingGuestId === guest.id ? <LoaderCircle size={18} className="animate-spin" /> : <Send size={18} />}
                                   </button>
+                                  {pkg.rsvp && <>
                                   <button
                                     type="button"
                                     onClick={() => updateRsvpStatus(guest, 'Accepted')}
@@ -1508,6 +1306,7 @@ setTimeout(() => {
                                   >
                                     {updatingRsvp?.guestId === guest.id && updatingRsvp.status === 'Declined' ? <LoaderCircle size={18} className="animate-spin" /> : <X size={18} />}
                                   </button>
+                                  </>}
                                   <button
                                     type="button"
                                     onClick={() => downloadInvitationCard(guest)}

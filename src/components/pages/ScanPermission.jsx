@@ -8,7 +8,7 @@ import api from '../../utils/api';
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
 const fullName = user => [user.firstName, user.lastName].filter(Boolean).join(' ');
 
-function ScannerRoster({ eventId, initialScanners, users, directoryError, retry }) {
+function ScannerRoster({ limit, eventId, initialScanners, users, directoryError, retry }) {
   const [scanners, setScanners] = useState(initialScanners);
   const [filter, setFilter] = useState('All');
   const [search, setSearch] = useState('');
@@ -50,6 +50,7 @@ function ScannerRoster({ eventId, initialScanners, users, directoryError, retry 
   return (
     <section aria-label="Scanner access" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-4 sm:px-6">
+        {limit && <span className="text-sm font-medium text-slate-700">{scanners.length} of {limit} scanner accounts assigned</span>}
         <div role="group" aria-label="Filter scanner access" className="flex flex-wrap gap-2">
           {Object.entries(groups).map(([label, rows]) => (
             <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}
@@ -95,7 +96,7 @@ function ScannerRoster({ eventId, initialScanners, users, directoryError, retry 
                 <span className={`inline-flex items-center gap-1 justify-self-start rounded-full px-2.5 py-1 text-xs font-medium ${permissionId ? 'bg-teal-50 text-teal-800' : 'bg-slate-100 text-slate-600'}`}>
                   {permissionId && <Check size={13} />} {permissionId ? 'Assigned' : 'Available'}
                 </span>
-                <button disabled={pending !== null} onClick={() => changeAccess(user, permissionId)}
+                <button disabled={pending !== null || (!permissionId && scanners.length >= limit)} onClick={() => changeAccess(user, permissionId)}
                   aria-label={permissionId ? `Remove scanner access for ${name}` : `Add ${name} as a scanner`}
                   className={`col-start-2 row-span-2 row-start-1 inline-flex min-h-9 items-center justify-center gap-1.5 justify-self-end rounded-lg border bg-white px-3 text-sm font-medium disabled:opacity-50 md:col-start-3 md:row-span-1 ${permissionId
                     ? 'border-slate-200 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700'
@@ -192,7 +193,7 @@ export default function ScanPermissions() {
                 {event.location && <span className="flex items-center gap-2"><MapPin size={15} />{event.location}</span>}
               </div>
             </div>
-            <ScannerRoster key={id} eventId={id} initialScanners={data.scanners} users={data.users} directoryError={data.directoryError} retry={retry} />
+            <ScannerRoster limit={data.event.packageSnapshot?.scanners} key={id} eventId={id} initialScanners={data.scanners} users={data.users} directoryError={data.directoryError} retry={retry} />
           </>
         )}
       </div>

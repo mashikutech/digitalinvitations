@@ -140,13 +140,14 @@ export default function EventManager() {
                         <span className="flex items-center gap-1.5">
                           <CalendarDays size={15} />{eventDate ? dateFormat.format(new Date(eventDate + 'T00:00:00')) : 'Date unavailable'}
                         </span>
+                        {event.packagename && <span>{event.packagename}</span>}
                         {location && <span className="flex items-center gap-1.5 [overflow-wrap:anywhere]"><MapPin size={15} className="shrink-0" />{location}</span>}
                       </div>
                     </div>
                     <span className={`justify-self-end whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium lg:justify-self-start ${badges[status]}`}>{status}</span>
                     <div className="text-sm tabular-nums text-slate-700">
                       <div className="flex items-center gap-1.5"><Users size={15} />{totalGuests || 0} guests</div>
-                      <p className="mt-1 text-xs text-slate-500">{scannedGuestsCount || 0} checked in</p>
+                      {event.packageSnapshot?.attendance && <p className="mt-1 text-xs text-slate-500">{scannedGuestsCount || 0} checked in</p>}
                     </div>
                     <div className="flex items-center justify-end gap-1">
                       {canView && <Link to={`/viewevents/${id}`} aria-label={`View ${eventName}`} className="rounded-lg px-2 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">View</Link>}

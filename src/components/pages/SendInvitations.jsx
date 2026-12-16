@@ -8,6 +8,7 @@ import api from "../../utils/api";
 const SendInvitations = () => {
   //const navigate = useNavigate();
   //const [message, setMessage] = useState(`You're invited to our special event! We can't wait to celebrate with you.`);
+  const [invitationNote, setInvitationNote] = useState('');
   const [selectedEvent, setSelectedEvent] = useState('');
   const [events, setEvents] = useState([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -73,7 +74,7 @@ const SendInvitations = () => {
       const response = await api.post(
         '/api/invitations/send/SMS',
         {
-          eventId: selectedEvent,
+          eventId: selectedEvent, invitationNote,
         },
         {
           headers: {
@@ -137,7 +138,7 @@ const SendInvitations = () => {
                 <select
                   id="event"
                   value={selectedEvent}
-                  onChange={(e) => setSelectedEvent(e.target.value)}
+                  onChange={(e) => { setSelectedEvent(e.target.value); setInvitationNote(''); }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
                   disabled={loadingEvents}
                 >
@@ -165,6 +166,13 @@ const SendInvitations = () => {
 
 
                 </select>
+                {events.find(item => item.id === selectedEvent)?.packageSnapshot?.customInvitation && (
+                  <label className="mt-4 block text-sm font-medium text-slate-700">
+                    Invitation note (optional)
+                    <input maxLength={200} value={invitationNote} onChange={e => setInvitationNote(e.target.value)}
+                      className="mt-2 block w-full rounded-lg border border-slate-300 p-3" placeholder="Add a note after the event name" />
+                  </label>
+                )}
                 {loadingEvents && (
                   <p className="text-xs text-gray-500 mt-1">Loading events...</p>
                 )}

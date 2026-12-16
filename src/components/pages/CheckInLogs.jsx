@@ -54,7 +54,7 @@ const CheckInLogs = () => {
     api.get('/api/getallevents', {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       signal: controller.signal,
-    }).then(({ data }) => setEvents(data.events)).catch((err) => {
+    }).then(({ data }) => setEvents(data.events.filter(e => e.packageSnapshot?.attendance))).catch((err) => {
       if (controller.signal.aborted) return;
       if (err.response?.status === 403) navigate('/403', { replace: true });
       else setError('Could not load events.');

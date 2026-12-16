@@ -19,7 +19,7 @@ export default function EventForm({ event, eventId }) {
     locationUrl: event?.locationUrl || '',
     description: event?.description || '',
     category: event?.category || 'personal',
-    package: event?.packagename || 'Basic',
+    package: editing ? 'saved' : '',
     excelFile: null,
     fileName: ''
   });
@@ -31,6 +31,21 @@ export default function EventForm({ event, eventId }) {
     document.title = editing ? `Edit Event - ${event.eventName}` : "Create Event - eCards";
   }, [editing, event]);
 
+  const [available, setAvailable] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get('/api/event-packages', { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      const active = data.items.filter(p => p.active);
+      setAvailable(active);
+      if (!editing && active.length) setFormData(old => ({ ...old, package: active[0].id }));
+    }).catch(() => { if (!controller.signal.aborted) toast.error('Could not load event packages.'); });
+    return () => controller.abort();
+  }, [editing]);
+
+  const selected = formData.package === 'saved' ? event?.packageSnapshot : available.find(p => p.id === formData.package);
+  const packages = available.map(p => ({ value: p.id, label: `${p.name} · TSh ${p.price.toLocaleString('en-US')} / card` }));
+  if (editing) packages.unshift({ value: 'saved', label: `${event.packagename} · agreed rate (TSh ${event.packageSnapshot?.price?.toLocaleString('en-US')})` });
   const handleChange = (e) => {
     const { name, value } = e.target;
 
@@ -122,7 +137,7 @@ export default function EventForm({ event, eventId }) {
 
     // Location URL validation
     if (
-      formData.locationUrl.trim() &&
+      selected?.maps && formData.locationUrl.trim() &&
       !/^https?:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(formData.locationUrl.trim())
     ) {
       newErrors.locationUrl = 'Please enter a valid Google Maps URL';
@@ -163,7 +178,7 @@ export default function EventForm({ event, eventId }) {
     }
 
     // Package validation
-    if (!formData.package) {
+    if (!selected) {
       newErrors.package = 'Package type is required';
     }
 
@@ -270,10 +285,12 @@ export default function EventForm({ event, eventId }) {
       data.append("time", formData.time);
       data.append("endTime", formData.endTime);
       data.append("location", formData.location);
-      data.append("locationUrl", formData.locationUrl);
+      data.append("locationUrl", selected?.maps ? formData.locationUrl : "");
       data.append("description", formData.description);
       data.append("category", formData.category);
-      data.append("package", formData.package);
+      data.append("package", selected.name);
+      data.append("packageId", selected.id);
+      data.append("keepPackage", String(formData.package === 'saved'));
       data.append("endDate", formData.endDate);
       if (formData.excelFile) data.append("excelFile", formData.excelFile);
       if (!editing) data.append("event_type", "invitation");
@@ -297,13 +314,6 @@ export default function EventForm({ event, eventId }) {
     { value: 'education', label: 'Education' },
     { value: 'entertainment', label: 'Entertainment' },
     { value: 'other', label: 'Other' }
-  ];
-
-  const packages = [
-    { value: 'Basic', label: 'Basic' },
-    { value: 'Standard', label: 'Standard' },
-    { value: 'Pro', label: 'Pro' },
-    { value: 'Elite', label: 'Elite' }
   ];
 
   const eventDuration = calculateEventDuration();
@@ -387,12 +397,21 @@ export default function EventForm({ event, eventId }) {
                   placeholder: 'Venue, city', maxLength: 200,
                   hint: 'Use letters, numbers, spaces and commas.',
                 })}
-                {field('locationUrl', 'Google Maps link (optional)', { type: 'url', placeholder: 'https://maps.app.goo.gl/…' })}
+                {selected?.maps && field('locationUrl', 'Google Maps link (optional)', { type: 'url', placeholder: 'https://maps.app.goo.gl/…' })}
               </section>
 
               <section className={card}>
                 <h2 className={heading}><FileSpreadsheet size={18} className="text-blue-600" /> Invitation setup</h2>
-                {field('package', 'Package', { options: packages })}
+                {field('package', 'Package', { options: packages, hint: selected && `${selected.scanners} scanner(s) · ${selected.reminders} reminder(s) · ${selected.calls} call(s) per unconfirmed guest` })}
+                {selected && (
+                  <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950">
+                    <p>{['QR check-in', selected.maps && 'Google Maps', selected.rsvp && 'RSVP', selected.attendance && 'Attendance reports',
+                      selected.customInvitation && 'Invitation notes', selected.thankYou && 'Thank-you messages'].filter(Boolean).join(' · ')}</p>
+                    <p className="mt-1 text-xs">{selected.additionalGuests
+                      ? 'Additional cards are billed at the selected rate.'
+                      : 'You can replace guests within the original card count. Choose another package to add cards.'}</p>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="excelFile" className="mb-1.5 block text-sm font-medium text-slate-700">{editing ? 'Replace guest list (optional)' : 'Guest list'}</label>
                   <div className="relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500">

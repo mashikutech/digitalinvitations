@@ -5,6 +5,7 @@ import api from '../utils/api';
 export function PermissionsProvider({ children }) {
   const [permissions, setPermissions] = useState([]);
   const [loading, setLoading] = useState(() => !!localStorage.getItem('token'));
+  const [packageSession, setPackageSession] = useState(null);
   const [ownerSession, setOwnerSession] = useState(null);
   const [error, setError] = useState(null);
   const [billing, setBilling] = useState(null);
@@ -14,6 +15,7 @@ export function PermissionsProvider({ children }) {
     const token = localStorage.getItem('token');
     const current = ++request.current;
     setOwnerSession(null);
+    setPackageSession(null);
     setBilling(null);
     setError(null);
     setLoading(!!token);
@@ -25,6 +27,7 @@ export function PermissionsProvider({ children }) {
     try {
       const { data } = await api.get('/api/allen');
       if (current !== request.current || token !== localStorage.getItem('token')) return [];
+      if (data.canManagePackages === true) setPackageSession(token);
       if (data.isSystemOwner === true) setOwnerSession(token);
       setBilling(data.billing);
       const fetched = data.permissions || [];
@@ -73,9 +76,10 @@ export function PermissionsProvider({ children }) {
     };
   }, [billing, refreshPermissions]);
 
+  const canManagePackages = !!packageSession && packageSession === localStorage.getItem('token');
   const isSystemOwner = !!ownerSession && ownerSession === localStorage.getItem('token');
   return (
-    <PermissionsContext.Provider value={{ permissions, isSystemOwner, billing, loading, error, refreshPermissions }}>
+    <PermissionsContext.Provider value={{ permissions, isSystemOwner, canManagePackages, billing, loading, error, refreshPermissions }}>
       {children}
     </PermissionsContext.Provider>
   );

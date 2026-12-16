@@ -15,6 +15,7 @@ const routes = [
   { path: "/subscription", label: "Subscription" },
   { path: "/admin/subscriptions", label: "Subscriptions" },
   { path: "/admin/subscriptions/reminders", parent: { path: "/admin/subscriptions", label: "Subscriptions" }, label: "SMS reminders" },
+  { path: "/packages", label: "Event packages" },
   { path: "/owners", label: "Owners" },
   { path: "/newcontract", parent: { path: "/owners", label: "Owners" }, label: "Register" },
   { path: "/events/create", parent: events, label: "Create Invitation" },

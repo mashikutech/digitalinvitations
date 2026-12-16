@@ -16,6 +16,7 @@ import {
   HandCoins,
   BellRing,
   CreditCard,
+  Package,
   Building2,
   MessageSquareText
 } from "lucide-react";
@@ -34,7 +35,7 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   //dealing with permissions
-  const { permissions, isSystemOwner, billing } = usePermissions();
+  const { permissions, isSystemOwner, canManagePackages, billing } = usePermissions();
   const canViewDashboard = hasPermission(permissions, 'dashboard_view');
   const canViewEvents = hasPermission(permissions, 'event_view');
   const canAddEvent = hasPermission(permissions, 'event_add');
@@ -67,6 +68,12 @@ useEffect(() => {
       { title: "All Invitations", path: "/events" },
       ...(canAddEvent ? [{ title: "Create Invitation", path: "/events/create" }] : []),
     ].filter(Boolean), // remove empty items
+  }] : []),
+
+  ...(canManagePackages ? [{
+    title: "Event packages",
+    icon: <Package size={20} />,
+    path: "/packages",
   }] : []),
 
   // Contributions

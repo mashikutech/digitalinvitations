@@ -6,6 +6,7 @@ import api from "../../utils/api";
 
 const SendInvitationsForAddedGuests = () => {
   const [events, setEvents] = useState([]);
+  const [invitationNote, setInvitationNote] = useState('');
   const [selectedEvent, setSelectedEvent] = useState("");
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [sending, setSending] = useState(false);
@@ -42,7 +43,7 @@ const SendInvitationsForAddedGuests = () => {
       const response = await api.post(
         "/api/invitations/send/SMS/addedguests",
         {
-          eventId: selectedEvent,
+          eventId: selectedEvent, invitationNote,
           addedGuestsOnly: true,
         },
         {
@@ -68,6 +69,7 @@ const SendInvitationsForAddedGuests = () => {
   };
 
   const availableEvents = events.filter((event) => {
+    if (!event.packageSnapshot?.additionalGuests) return false;
     const eventDate = new Date(event.eventDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -98,7 +100,7 @@ const SendInvitationsForAddedGuests = () => {
               <select
                 id="added-guests-event"
                 value={selectedEvent}
-                onChange={(event) => setSelectedEvent(event.target.value)}
+                onChange={(event) => { setSelectedEvent(event.target.value); setInvitationNote(''); }}
                 disabled={loadingEvents || sending}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
               >
@@ -114,6 +116,13 @@ const SendInvitationsForAddedGuests = () => {
                   </option>
                 ))}
               </select>
+                {events.find(item => item.id === selectedEvent)?.packageSnapshot?.customInvitation && (
+                  <label className="mt-4 block text-sm font-medium text-slate-700">
+                    Invitation note (optional)
+                    <input maxLength={200} value={invitationNote} onChange={e => setInvitationNote(e.target.value)}
+                      className="mt-2 block w-full rounded-lg border border-slate-300 p-3" placeholder="Add a note after the event name" />
+                  </label>
+                )}
               {!loadingEvents && availableEvents.length === 0 && (
                 <p className="mt-2 text-sm text-amber-600">No active events are available.</p>
               )}

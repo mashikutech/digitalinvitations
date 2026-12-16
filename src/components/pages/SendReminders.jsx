@@ -54,7 +54,8 @@ export default function SendReminders() {
 
         console.log("Fetched events response:", response.data);
         const eventsData = response.data?.events || response.data || [];
-        const normalizedEvents = Array.isArray(eventsData) ? eventsData : [];
+        const normalizedEvents = Array.isArray(eventsData) ? eventsData.filter(e =>
+          e.eventType === 'contribution' || e.remindersUsed < e.packageSnapshot?.reminders) : [];
 
         setEvents(normalizedEvents);
         setFilteredEvents(normalizedEvents);
@@ -91,6 +92,7 @@ export default function SendReminders() {
 
   const handleEventSelect = (event) => {
     setSelectedEvent(event);
+    setMessage(event.eventType === 'contribution' || event.packageSnapshot?.customReminder ? '' : event.standardReminder);
     setSearchTerm(getEventName(event));
     setIsDropdownOpen(false);
   };
@@ -120,6 +122,8 @@ export default function SendReminders() {
       });
 
       toast.success(response.data?.message || "Reminder sent successfully");
+      setEvents(current => current.map(e => e.id === selectedEvent.id ? { ...e, remindersUsed: e.remindersUsed + 1 } : e)
+        .filter(e => e.eventType === 'contribution' || e.remindersUsed < e.packageSnapshot?.reminders));
       clearSelectedEvent();
       setMessage("");
     } catch (error) {
@@ -276,7 +280,11 @@ export default function SendReminders() {
                 </label>
               </div>
               <div className="relative">
+                {selectedEvent?.packageSnapshot && (
+                  <p className="mb-2 text-sm text-slate-600">{selectedEvent.remindersUsed} of {selectedEvent.packageSnapshot.reminders} reminders used</p>
+                )}
                 <textarea
+                  readOnly={!!selectedEvent && selectedEvent.eventType !== 'contribution' && !selectedEvent.packageSnapshot?.customReminder}
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   rows={7}

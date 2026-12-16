@@ -41,7 +41,7 @@ const SendThankYouMessage = () => {
       //console.log('Fetched events:', response.data);
       setEvents(response.data);
       setFilteredEvents(response.data);
-    } catch (error) {
+    } catch {
      // console.error('Error fetching events:', error);
       toast.error('Failed to load events. Please try again.');
     } finally {
@@ -51,6 +51,7 @@ const SendThankYouMessage = () => {
 
   const handleEventSelect = (event) => {
     setSelectedEvent(event);
+    setThankYouMessage(event.eventType === 'contribution' || event.packageSnapshot?.customThankYou ? '' : event.standardThanks);
     setSearchTerm(event.eventName);
     setShowDropdown(false);
   };
@@ -176,6 +177,7 @@ const SendThankYouMessage = () => {
             Thank You Message
           </label>
           <textarea
+            readOnly={!selectedEvent || (selectedEvent.eventType !== 'contribution' && !selectedEvent.packageSnapshot?.customThankYou)}
             value={thankYouMessage}
             onChange={(e) => setThankYouMessage(e.target.value)}
             rows="6"
@@ -183,7 +185,8 @@ const SendThankYouMessage = () => {
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
           />
           <p className="mt-1 text-sm text-gray-500">
-            Characters: {thankYouMessage.length}
+            {selectedEvent && selectedEvent.eventType !== 'contribution' && !selectedEvent.packageSnapshot?.customThankYou
+              ? 'This package includes the standard thank-you message.' : `Characters: ${thankYouMessage.length}`}
           </p>
         </div>
 

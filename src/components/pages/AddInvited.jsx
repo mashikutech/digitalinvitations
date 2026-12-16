@@ -24,7 +24,7 @@ const AddInvited = () => {
     const fetchEvents = async () => {
       try {
         const response = await api.get("/api/getallevents");
-        setEvents(Array.isArray(response.data?.events) ? response.data.events : []);
+        setEvents(Array.isArray(response.data?.events) ? response.data.events.filter(e => e.packageSnapshot?.additionalGuests) : []);
       } catch (error) {
         setEvents([]);
         toast.error(error.response?.data?.message || "Failed to load events");
@@ -138,8 +138,11 @@ const AddInvited = () => {
                   </option>
                 ))}
               </select>
+              {selectedEvent && <p className="mt-2 text-sm text-slate-600">
+                Each additional card costs TSh {events.find(e => e.id === selectedEvent)?.packageSnapshot.price.toLocaleString('en-US')}.
+              </p>}
               {!loadingEvents && events.length === 0 && (
-                <p className="mt-2 text-sm text-amber-600">No events are available.</p>
+                <p className="mt-2 text-sm text-amber-600">No events with additional guest registration are available.</p>
               )}
             </div>
 
