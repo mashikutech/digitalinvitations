@@ -5,6 +5,9 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
 });
 
 const statuses = {
+  processing: ['Sending', 'bg-blue-50 text-blue-800'],
+  replaced: ['Replaced by manual send', 'bg-slate-100 text-slate-700'],
+  skipped: ['Skipped', 'bg-slate-100 text-slate-700'],
   pending: ['Pending', 'bg-amber-50 text-amber-800'],
   sent: ['Sent', 'bg-teal-50 text-teal-800'],
   failed: ['Failed', 'bg-rose-50 text-rose-800'],
@@ -20,7 +23,7 @@ export default function ScheduledReminders({ event }) {
         <h3 id="schedule-heading" className="flex items-center gap-2 font-semibold text-slate-900">
           <BellRing size={17} className="text-blue-600" /> Scheduled reminders
         </h3>
-        <p className="mt-1 text-xs text-slate-600">Automatic sending is off. Manual reminders are tracked separately.</p>
+        <p className="mt-1 text-xs text-slate-600">Manual and automatic reminders share the same package limit. SMS fallback uses no extra round.</p>
       </header>
       {!rows ? (
         <p className="p-4 text-slate-600">Reminder schedule unavailable.</p>

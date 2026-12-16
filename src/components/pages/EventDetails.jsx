@@ -481,7 +481,10 @@ setTimeout(() => {
   };
 
   // Render channel status icons for SMS/WhatsApp
-  const renderChannelStatus = (smsSent, whatsappSent) => {
+  const renderChannelStatus = (smsSent, whatsappSent, state) => {
+    if (!smsSent && !whatsappSent && state && state !== 'Not sent') {
+      return <span className={state === 'Failed' ? 'text-xs text-rose-700' : 'text-xs text-blue-700'}>{state}</span>;
+    }
     // If both failed
     if (!smsSent && !whatsappSent) {
       return (
@@ -641,7 +644,7 @@ setTimeout(() => {
       <td className="py-2 px-2">{renderGuestChannel(guest)}</td>
       <td className="py-2 px-2">{renderGuestStatus(guest)}</td>
       {reminders.map(n => <td key={n} className="py-2 px-2">{renderChannelStatus(
-        guest[`reminder${n}SmsSent`] || guest[`Remainder${n}Sent`], guest[`reminder${n}WhatsappSent`]
+        guest[`reminder${n}SmsSent`] || guest[`Remainder${n}Sent`], guest[`reminder${n}WhatsappSent`], guest.reminderStatuses?.[n - 1]
       )}</td>)}
       {pkg.calls > 0 && <td className="py-2 px-2">{renderCallActionButtons(guest, 'callStatus')}</td>}
     </>
@@ -653,11 +656,11 @@ setTimeout(() => {
     return event.active ? "Upcoming" : "Completed";
   };
 
-  const getChannelStatusLabel = (smsSent, whatsappSent) => {
+  const getChannelStatusLabel = (smsSent, whatsappSent, state) => {
     if (smsSent && whatsappSent) return "SMS and WhatsApp";
     if (whatsappSent) return "WhatsApp";
     if (smsSent) return "SMS";
-    return "Not Sent";
+    return state || "Not Sent";
   };
 
   const getCallStatusLabel = (guest) => guest.callStatus || "Not Called";
@@ -668,7 +671,7 @@ setTimeout(() => {
   ];
   const getPdfStatusValues = guest => [
     ...(pkg.rsvp ? [guest.rsvpStatus || 'Pending'] : []), guest.channel || 'N/A', guest.status || 'N/A',
-    ...reminders.map(n => getChannelStatusLabel(guest[`reminder${n}SmsSent`], guest[`reminder${n}WhatsappSent`])),
+    ...reminders.map(n => getChannelStatusLabel(guest[`reminder${n}SmsSent`], guest[`reminder${n}WhatsappSent`], guest.reminderStatuses?.[n - 1])),
     ...(pkg.calls ? [getCallStatusLabel(guest)] : []),
   ];
 

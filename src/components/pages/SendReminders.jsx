@@ -281,7 +281,7 @@ export default function SendReminders() {
               </div>
               <div className="relative">
                 {selectedEvent?.packageSnapshot && (
-                  <p className="mb-2 text-sm text-slate-600">{selectedEvent.remindersUsed} of {selectedEvent.packageSnapshot.reminders} reminders used</p>
+                  <p className="mb-2 text-sm text-slate-600">{selectedEvent.remindersUsed} of {selectedEvent.packageSnapshot.reminders} rounds used. Sending manually uses one round and can replace the next scheduled reminder.</p>
                 )}
                 <textarea
                   readOnly={!!selectedEvent && selectedEvent.eventType !== 'contribution' && !selectedEvent.packageSnapshot?.customReminder}
