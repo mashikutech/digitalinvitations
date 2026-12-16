@@ -7,6 +7,8 @@ import { usePermissions } from '../../context/PermissionContext';
 import api from '../../utils/api';
 
 const features = {
+  clientPortal: 'Client tracking portal', deliveryTracking: 'Portal invitation delivery',
+  portalPdf: 'Portal PDF reports', portalExcel: 'Portal Excel reports', portalBranding: 'Personalized portal branding',
   maps: 'Google Maps directions', rsvp: 'RSVP tracking', additionalGuests: 'Additional guests',
   attendance: 'Attendance reports', customInvitation: 'Custom invitation note',
   customReminder: 'Custom reminder text', thankYou: 'Thank-you messages', customThankYou: 'Custom thank-you text',

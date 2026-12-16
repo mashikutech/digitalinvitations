@@ -1,3 +1,4 @@
+import ClientPortal from './components/pages/ClientPortal.jsx'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -6,8 +7,8 @@ import { PermissionsProvider } from './context/PermissionsProvider.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <PermissionsProvider>
+    {/^\/track\/?$/.test(window.location.pathname) ? <ClientPortal /> : <PermissionsProvider>
     <App />
-    </PermissionsProvider>
+    </PermissionsProvider>}
   </StrictMode>,
 )

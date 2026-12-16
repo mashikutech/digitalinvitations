@@ -1,3 +1,4 @@
+import PortalControls from './PortalControls';
 import ScheduledReminders from './ScheduledReminders';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -1146,7 +1147,7 @@ setTimeout(() => {
                 </span>
               </div>
 
-              {/* Rest of the component remains the same */}
+              {canEditEvent && !event.cancelled && pkg.clientPortal !== false && <PortalControls key={id} id={id} />}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div className="space-y-3">
                   <div className="flex items-center text-gray-700">
