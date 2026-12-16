@@ -1,37 +1,21 @@
-// useInactivityLogout.js
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
-export default function useInactivityLogout({
-  timeout = 8 * 60 * 1000, // 8 minutes
-  onLogout
-}) {
-  const timer = useRef(null);
-
-  const resetTimer = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      onLogout();
-    }, timeout);
-  };
-
-  const handleActivity = () => {
-    resetTimer();
-  };
-
+export default function useInactivityLogout({ enabled, timeout = 8 * 60 * 1000, onLogout }) {
   useEffect(() => {
-    resetTimer();
+    if (!enabled) return;
 
+    let timer;
     const events = ["mousemove", "keydown", "click", "scroll"];
+    function resetTimer() {
+      clearTimeout(timer);
+      timer = setTimeout(onLogout, timeout);
+    }
 
-    events.forEach((event) =>
-      window.addEventListener(event, handleActivity)
-    );
-
+    resetTimer();
+    events.forEach(event => window.addEventListener(event, resetTimer));
     return () => {
-      events.forEach((event) =>
-        window.removeEventListener(event, handleActivity)
-      );
-      clearTimeout(timer.current);
+      clearTimeout(timer);
+      events.forEach(event => window.removeEventListener(event, resetTimer));
     };
-  }, []);
+  }, [enabled, timeout, onLogout]);
 }

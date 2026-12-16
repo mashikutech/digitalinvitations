@@ -1,6 +1,6 @@
 import { clearSession } from "./utils/session";
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { isTokenValid } from './utils/checktoken';
 import { setLogoutHandler } from "./utils/axiosInterceptor";
 import useInactivityLogout from "./hooks/InactivityLogout";
@@ -71,41 +71,38 @@ function AppWrapper() {
   );
 }
 
+const publicPaths = ['/', '/login', '/forgot-password', '/reset-password'];
+
+function handleLogout() {
+  clearSession();
+  window.location.replace('/login');
+}
+
 function App() {
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const isPublic = publicPaths.includes(path);
+  const authenticated = !isPublic && isTokenValid();
 
-   const handleLogout = () => {
-    clearSession();
-    window.location.href = "/login"; // or use navigate()
-   // console.log("User logged out due to inactivity.");
-  };
-
-  //logout after inactivity
   useInactivityLogout({
-    timeout: 8 * 60 * 1000, // 8 minutes
-    onLogout: handleLogout
+    enabled: authenticated && path !== '/logout',
+    onLogout: handleLogout,
   });
 
- useEffect(() => {
-  const publicPaths = ['/login', '/forgot-password','/reset-password'];
-  const currentPath = window.location.pathname;
-
-  if (!publicPaths.includes(currentPath)) {
-    const valid = isTokenValid();
-    if (!valid) {
+  useEffect(() => {
+    if (!isPublic && !authenticated) {
       clearSession();
-      navigate('/login');
+      navigate('/login', { replace: true });
     }
-  }
+    setIsLoading(false);
+  }, [isPublic, authenticated, navigate]);
 
-  setIsLoading(false);
-}, [navigate]);
-
-useEffect(() => {
-  setLogoutHandler(handleLogout);
-}, []);
-
+  useEffect(() => {
+    setLogoutHandler(handleLogout);
+    return () => setLogoutHandler(null);
+  }, []);
 
   if (isLoading) {
      return (

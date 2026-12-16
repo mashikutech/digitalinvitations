@@ -1,4 +1,4 @@
-import React, { useState,useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import logoUrl from "../../assets/mashikutech logo.png";
 import { Link } from "react-router-dom";
 import { usePermissions } from '../../context/PermissionContext';
@@ -10,11 +10,7 @@ import {
   CalendarDays,
   Send,
   QrCode,
-  Brush,
-  BarChart3,
   Users,
-  Settings,
-  HelpCircle,
   ChevronRight,
   HandCoins,
   BellRing,
@@ -24,8 +20,16 @@ import {
 } from "lucide-react";
 
 const Sidebar = ({ isExpanded, setIsExpanded }) => {
-  //const [isExpanded, setIsExpanded] = useState(true);
   const [hoveredItem, setHoveredItem] = useState(null);
+  const hoverTimer = useRef(null);
+
+  function showItem(title, delay = 0) {
+    clearTimeout(hoverTimer.current);
+    if (delay) hoverTimer.current = setTimeout(() => setHoveredItem(title), delay);
+    else setHoveredItem(title);
+  }
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   //dealing with permissions
   const { permissions, isSystemOwner, billing } = usePermissions();
@@ -137,7 +141,9 @@ useEffect(() => {
     ].filter(Boolean),
   }] : []),
 
-];
+].map(item => item.children?.length === 1
+  ? { title: item.title, icon: item.icon, path: item.children[0].path }
+  : item);
 
 
   return (
@@ -155,7 +161,7 @@ useEffect(() => {
           aria-label={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
           aria-expanded={isExpanded}
           title={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
-          onClick={() => setIsExpanded(!isExpanded)}
+          onClick={() => { showItem(null); setIsExpanded(!isExpanded); }}
           className="group flex items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-white"
         >
           <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-white/20 group-hover:ring-white/60">
@@ -178,64 +184,61 @@ useEffect(() => {
         </button>
       </div>
 
-      <nav className="mt-6">
-        {menuItems.filter(item => !billing || ['Active', 'Exempt'].includes(billing.status) || item.path === '/subscription').map((item, index) => (
-          <div
-            key={index}
-            className="relative group"
-            onMouseEnter={() => setHoveredItem(item.title)}
-            onMouseLeave={() => setHoveredItem(null)}
-          >
-            {item.path ? (
-              <Link
-                to={item.path}
-                className="flex items-center w-full px-4 py-3 hover:bg-gray-800"
-              >
-                <span className="mr-3">{item.icon}</span>
-                {isExpanded && <span>{item.title}</span>}
-              </Link>
-            ) : (
-              <button className="flex items-center w-full px-4 py-3 hover:bg-gray-800">
-                <span className="mr-3">{item.icon}</span>
-                {isExpanded && <span>{item.title}</span>}
-              </button>
-            )}
-
-            {/* Expanded sidebar submenu */}
-            {isExpanded && item.children && hoveredItem === item.title && (
-              <div className="ml-10 bg-gray-800 rounded-lg shadow-lg py-2 min-w-[200px] z-50 absolute top-full left-0 border border-gray-700">
-                {item.children.map((child, i) => (
-                  <Link
-                    to={child.path}
-                    key={i}
-                    className="block w-full text-left px-4 py-2 hover:bg-gray-700"
-                  >
-                    {child.title}
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            {/* Collapsed sidebar submenu */}
-            {!isExpanded && hoveredItem === item.title && (
-              <div className="absolute left-full top-0 ml-1 bg-gray-800 rounded-lg shadow-lg py-2 min-w-[200px] z-[9999] border border-gray-700">
-                {item.children ? (
-                  item.children.map((child, i) => (
-                    <Link
-                      to={child.path}
-                      key={i}
-                      className="block w-full text-left px-4 py-2 hover:bg-gray-700"
-                    >
-                      {child.title}
-                    </Link>
-                  ))
-                ) : (
-                  <span className="px-4 py-2 block">{item.title}</span>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
+      <nav className="mt-6" aria-label="Main navigation">
+        {menuItems.filter(item => !billing || ['Active', 'Exempt'].includes(billing.status) || item.path === '/subscription').map(item => {
+          const open = hoveredItem === item.title;
+          const content = (
+            <>
+              <span className="shrink-0">{item.icon}</span>
+              {isExpanded && <span>{item.title}</span>}
+            </>
+          );
+          const style = "flex items-center gap-3 w-full px-4 py-3 hover:bg-gray-800 focus-visible:bg-gray-800";
+          return (
+            <div
+              key={item.title}
+              className="relative"
+              onMouseEnter={() => showItem(item.title, !isExpanded && hoveredItem && !open ? 200 : 0)}
+              onMouseLeave={() => showItem(null, 350)}
+              onBlur={event => {
+                if (open && !event.currentTarget.contains(event.relatedTarget)) showItem(null);
+              }}
+              onKeyDown={event => {
+                if (event.key === 'Escape' && open) {
+                  event.currentTarget.querySelector('button')?.focus();
+                  showItem(null);
+                }
+              }}
+            >
+              {item.path ? (
+                <Link to={item.path} aria-label={item.title} className={style}>{content}</Link>
+              ) : (
+                <button type="button" aria-label={item.title} aria-expanded={open}
+                  onClick={() => showItem(item.title)} className={style}>
+                  {content}
+                </button>
+              )}
+              {open && (item.children || !isExpanded) && (
+                <div
+                  className={`absolute z-50 ${isExpanded ? 'top-full left-10' : 'left-full top-0 pl-1'}`}
+                  onMouseEnter={() => showItem(item.title)}
+                  onFocus={() => showItem(item.title)}
+                >
+                  <div className="min-w-[200px] rounded-lg border border-gray-700 bg-gray-800 py-2 shadow-lg">
+                    {item.children ? item.children.map(child => (
+                      <Link key={child.path} to={child.path} onClick={() => showItem(null)}
+                        className="block w-full px-4 py-2 text-left hover:bg-gray-700 focus-visible:bg-gray-700">
+                        {child.title}
+                      </Link>
+                    )) : (
+                      <Link to={item.path} tabIndex={-1} className="block px-4 py-2">{item.title}</Link>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
     </div>
   );
