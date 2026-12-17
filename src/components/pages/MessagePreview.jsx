@@ -51,12 +51,13 @@ export default function MessagePreview({ event, kind, value, expanded = false })
                 <ImageIcon size={18}/>Guest invitation card
               </div>}
               <p lang="sw" className="whitespace-pre-wrap p-4 leading-relaxed [overflow-wrap:anywhere]">{current.data[channel]}</p>
+              {whatsapp && current.data.footer && <p lang="sw" className="whitespace-pre-wrap px-4 pb-3 text-xs text-slate-500">{current.data.footer}</p>}
               {whatsapp && current.data.buttons.map(text => <div key={text} className="border-t border-slate-100 p-2 text-center font-medium text-teal-700">{text}</div>)}
             </div>
           </div>
           <p className="p-3 text-xs leading-5 text-slate-600">
             {kind === 'invitation' ? 'Sample guest and card details.' : 'Sample guest name.'}
-            {whatsapp && current.data.approximate && ' WhatsApp template wording is approximate.'}
+            {whatsapp && (current.data.approximate ? ' Approved template unavailable. Wording is approximate.' : ' Approved Infobip template.')}
             {!whatsapp && ' This SMS is used if WhatsApp delivery fails.'}
           </p>
         </>}
