@@ -1,3 +1,4 @@
+import MessagePreview from './MessagePreview';
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -92,7 +93,7 @@ export default function SendReminders() {
 
   const handleEventSelect = (event) => {
     setSelectedEvent(event);
-    setMessage(event.eventType === 'contribution' || event.packageSnapshot?.customReminder ? '' : event.standardReminder);
+    setMessage(event.eventType === 'contribution' ? '' : event.packageSnapshot?.customReminder ? event.reminderNote || '' : event.standardReminder);
     setSearchTerm(getEventName(event));
     setIsDropdownOpen(false);
   };
@@ -282,6 +283,10 @@ export default function SendReminders() {
                 {selectedEvent?.packageSnapshot && (
                   <p className="mb-2 text-sm text-slate-600">{selectedEvent.remindersUsed} of {selectedEvent.packageSnapshot.reminders} rounds used. Sending manually uses one round and can replace the next scheduled reminder.</p>
                 )}
+                {selectedEvent?.packageSnapshot?.customReminder && <p className="mb-2 text-sm text-blue-800">
+                  Write the full message for this send, including any date and venue details. The guest name is added automatically.
+                  Editing here leaves scheduled reminders unchanged.
+                </p>}
                 <textarea
                   readOnly={!!selectedEvent && selectedEvent.eventType !== 'contribution' && !selectedEvent.packageSnapshot?.customReminder}
                   value={message}
@@ -294,6 +299,7 @@ export default function SendReminders() {
                   {message.length} characters
                 </div>
               </div>
+              {selectedEvent && <MessagePreview expanded kind="manual" event={selectedEvent} value={message}/>}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">

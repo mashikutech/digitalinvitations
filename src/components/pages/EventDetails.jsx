@@ -1,3 +1,4 @@
+import { ReminderNoteEditor } from './MessageNote';
 import PortalControls from './PortalControls';
 import ScheduledReminders from './ScheduledReminders';
 import React, { useState, useEffect, useRef } from 'react';
@@ -1220,6 +1221,8 @@ setTimeout(() => {
                 <p className="text-gray-700 bg-gray-50 p-3 rounded text-sm">{event.description}</p>
               </div>
 
+              {canEditEvent && event.active && !event.completed && !event.cancelled && pkg.customReminder && pkg.reminders > 0 &&
+                <ReminderNoteEditor key={event.id} event={event} onSave={reminderNote => setEvent(prev => ({ ...prev, reminderNote }))}/>}
               <ScheduledReminders event={event} />
 
               <div>

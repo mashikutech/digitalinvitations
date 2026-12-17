@@ -1,3 +1,4 @@
+import MessageNote from './MessageNote';
 import React, { useState, useEffect } from 'react';
 //import { useNavigate } from 'react-router-dom';
 import Layout from '../layout/Layout';
@@ -137,7 +138,7 @@ const SendInvitations = () => {
                 <select
                   id="event"
                   value={selectedEvent}
-                  onChange={(e) => { setSelectedEvent(e.target.value); setInvitationNote(''); }}
+                  onChange={(e) => { setSelectedEvent(e.target.value); const chosen = events.find(item => item.id === e.target.value); setInvitationNote(chosen?.packageSnapshot?.customInvitation ? chosen.invitationNote || '' : ''); }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
                   disabled={loadingEvents}
                 >
@@ -166,11 +167,8 @@ const SendInvitations = () => {
 
                 </select>
                 {events.find(item => item.id === selectedEvent)?.packageSnapshot?.customInvitation && (
-                  <label className="mt-4 block text-sm font-medium text-slate-700">
-                    Invitation note (optional)
-                    <input maxLength={200} value={invitationNote} onChange={e => setInvitationNote(e.target.value)}
-                      className="mt-2 block w-full rounded-lg border border-slate-300 p-3" placeholder="Add a note after the event name" />
-                  </label>
+                  <MessageNote invitation expanded event={events.find(item => item.id === selectedEvent)}
+                    value={invitationNote} onChange={setInvitationNote}/>
                 )}
                 {loadingEvents && (
                   <p className="text-xs text-gray-500 mt-1">Loading events...</p>

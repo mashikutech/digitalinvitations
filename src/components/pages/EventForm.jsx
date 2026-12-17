@@ -1,3 +1,4 @@
+import MessageNote from './MessageNote';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../layout/Layout';
@@ -10,6 +11,8 @@ export default function EventForm({ event, eventId }) {
   const destination = editing ? `/viewevents/${eventId}` : '/events';
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
+    invitationNote: event?.invitationNote || '',
+    reminderNote: event?.reminderNote || '',
     name: event?.eventName || '',
     date: event?.eventDate?.split('T')[0] || '',
     endDate: (event?.eventEndDate || event?.endDate || event?.eventDate)?.split('T')[0] || '',
@@ -288,6 +291,8 @@ export default function EventForm({ event, eventId }) {
       data.append("locationUrl", selected?.maps ? formData.locationUrl : "");
       data.append("description", formData.description);
       data.append("category", formData.category);
+      if (selected.customInvitation) data.append('invitationNote', formData.invitationNote);
+      if (selected.customReminder && selected.reminders) data.append('reminderNote', formData.reminderNote);
       data.append("package", selected.name);
       data.append("packageId", selected.id);
       data.append("keepPackage", String(formData.package === 'saved'));
@@ -412,6 +417,10 @@ export default function EventForm({ event, eventId }) {
                       : 'You can replace guests within the original card count. Choose another package to add cards.'}</p>
                   </div>
                 )}
+                {selected?.customInvitation && <MessageNote invitation event={{ ...formData, packageSnapshot: selected }} value={formData.invitationNote}
+                  onChange={invitationNote => setFormData(prev => ({ ...prev, invitationNote }))}/>}
+                {selected?.customReminder && selected.reminders > 0 && <MessageNote event={formData} value={formData.reminderNote}
+                  onChange={reminderNote => setFormData(prev => ({ ...prev, reminderNote }))}/>}
                 <div>
                   <label htmlFor="excelFile" className="mb-1.5 block text-sm font-medium text-slate-700">{editing ? 'Replace guest list (optional)' : 'Guest list'}</label>
                   <div className="relative flex flex-col items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center hover:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500">

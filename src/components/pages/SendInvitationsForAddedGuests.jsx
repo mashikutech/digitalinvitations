@@ -1,3 +1,4 @@
+import MessageNote from './MessageNote';
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { toast } from "react-toastify";
@@ -100,7 +101,7 @@ const SendInvitationsForAddedGuests = () => {
               <select
                 id="added-guests-event"
                 value={selectedEvent}
-                onChange={(event) => { setSelectedEvent(event.target.value); setInvitationNote(''); }}
+                onChange={(event) => { setSelectedEvent(event.target.value); const chosen = events.find(item => item.id === event.target.value); setInvitationNote(chosen?.packageSnapshot?.customInvitation ? chosen.invitationNote || '' : ''); }}
                 disabled={loadingEvents || sending}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
               >
@@ -117,11 +118,8 @@ const SendInvitationsForAddedGuests = () => {
                 ))}
               </select>
                 {events.find(item => item.id === selectedEvent)?.packageSnapshot?.customInvitation && (
-                  <label className="mt-4 block text-sm font-medium text-slate-700">
-                    Invitation note (optional)
-                    <input maxLength={200} value={invitationNote} onChange={e => setInvitationNote(e.target.value)}
-                      className="mt-2 block w-full rounded-lg border border-slate-300 p-3" placeholder="Add a note after the event name" />
-                  </label>
+                  <MessageNote invitation expanded event={events.find(item => item.id === selectedEvent)}
+                    value={invitationNote} onChange={setInvitationNote}/>
                 )}
               {!loadingEvents && availableEvents.length === 0 && (
                 <p className="mt-2 text-sm text-amber-600">No active events are available.</p>
