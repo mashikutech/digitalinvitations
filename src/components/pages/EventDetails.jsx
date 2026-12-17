@@ -1,4 +1,4 @@
-import { logoUrl } from '../../utils/brand';
+import { logoUrl, companyEmail, companyLocation } from '../../utils/brand';
 import { ReminderNoteEditor } from './MessageNote';
 import PortalControls from './PortalControls';
 import ScheduledReminders from './ScheduledReminders';
@@ -924,8 +924,8 @@ setTimeout(() => {
                 <div class="brand-product">Event Management Solution</div>
                 <div class="brand-contact">
                   Phone: 0626779507<br />
-                  Email: mashikuallen@gmail.com<br />
-                  Location: Dar es Salaam, Tanzania
+                  Email: ${companyEmail}<br />
+                  Location: ${companyLocation}
                 </div>
               </div>
             </div>
@@ -1014,7 +1014,7 @@ setTimeout(() => {
               <img class="footer-logo" src="${logoUrl}" alt="MashikuTech logo" />
               <div>
                 <div class="footer-text">Powered by Mashiku-Tech — where technology meets celebration.</div>
-                <div class="footer-contact">Phone: 0626779507 | Email: mashikuallen@gmail.com | Location: Dar es Salaam, Tanzania</div>
+                <div class="footer-contact">Phone: 0626779507 | Email: ${companyEmail} | Location: ${companyLocation}</div>
               </div>
             </div>
             <div class="footer-note">Event guest report</div>

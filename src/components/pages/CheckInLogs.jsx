@@ -1,3 +1,4 @@
+import { companyEmail, companyLocation } from '../../utils/brand';
 import { useState, useEffect } from 'react';
 import Layout from '../layout/Layout';
 import { useNavigate } from 'react-router-dom';
@@ -252,7 +253,7 @@ const EventCheckInDetail = ({ event, onBack }) => {
             <thead><tr><th>#</th><th>Guest Name</th><th>Guest Code</th><th>Phone Number</th><th>Scanned By</th><th>Scanned At</th><th>Scans Remaining</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
-          <div class="footer">Checked-in guest report for ${escapeHtml(event.eventName)}</div>
+          <div class="footer">Checked-in guest report for ${escapeHtml(event.eventName)}<br />MashikuTech eCards | ${companyEmail} | ${companyLocation}</div>
           <script>
             window.onload = function () {
               setTimeout(function () { window.print(); }, 250);

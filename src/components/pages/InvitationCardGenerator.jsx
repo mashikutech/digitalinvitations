@@ -41,7 +41,7 @@ const CardDesigner = () => {
     {
       id: "qr",
       label: "QR",
-      badge: "ec",
+      badge: "mt",
       x: 100,
       y: 200,
       width: 100,
@@ -402,8 +402,8 @@ const CardDesigner = () => {
                       value={placeholders.find((p) => p.id === "qr").badge}
                       onChange={(e) => updatePlaceholder("qr", { badge: e.target.value })}
                     >
+                      <option value="mt">MashikuTech logo</option>
                       <option value="ec">eC — eCards</option>
-                      <option value="mt">MT — MashikuTech</option>
                     </select>
                   </label>
                   <label className="block text-sm">QR Color</label>
