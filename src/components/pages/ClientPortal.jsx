@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { RefreshCw, LockKeyhole, Download, MapPin, CalendarDays } from 'lucide-react';
 import api from '../../utils/api';
-import logo from '../../assets/mashikutech logo.png';
+import { logoUrl } from '../../utils/brand';
 
 // Separate transport so client requests never carry an administrator's bearer token.
 const client = axios.create({ baseURL: api.defaults.baseURL + '/api/client-portal', timeout: 15000 });
@@ -89,7 +89,7 @@ export default function ClientPortal() {
   return <main lang={sw ? 'sw' : 'en'} className="min-h-screen bg-[#f6f7f5] text-slate-900" style={{'--accent': data?.accent || '#047857'}}>
     <div className="mx-auto max-w-6xl px-4 pb-10 sm:px-8">
       <header className="flex flex-wrap items-center gap-3 py-6">
-        <img src={logo} className="size-10 rounded-xl bg-white object-contain" alt=""/>
+        <img src={logoUrl} className="size-10 rounded-xl bg-white object-contain" alt=""/>
         <strong className="mr-auto break-words">{data?.brand || 'Mashikutech eCards'}</strong>
         <button className={button} onClick={() => setSw(!sw)}>{sw ? 'English' : 'Kiswahili'}</button>
         {session && <button className={button} onClick={() => { setSession(''); setData(null); setBusy(false); setError(''); }}><LockKeyhole size={15}/>{t('Lock','Funga')}</button>}

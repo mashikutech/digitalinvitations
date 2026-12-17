@@ -1,6 +1,6 @@
 import useNavigationRoute from "./useNavigationRoute";
 import { useState, useEffect, useRef } from "react";
-import logoUrl from "../../assets/mashikutech logo.png";
+import { logoUrl } from '../../utils/brand';
 import { Link } from "react-router-dom";
 import { usePermissions } from '../../context/PermissionContext';
 import { hasPermission } from '../../utils/Permission';
@@ -185,11 +185,10 @@ useEffect(() => {
           className="group flex items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-white"
         >
           <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-white/20 group-hover:ring-white/60">
-            {/* Frame the MT emblem above the wordmark in the square logo. */}
             <img
               src={logoUrl}
               alt=""
-              className="absolute -left-[29%] -top-[16%] w-[155%] max-w-none"
+              className="size-full object-contain"
             />
           </span>
           {isExpanded && (

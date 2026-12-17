@@ -1,3 +1,4 @@
+import { logoUrl } from '../../utils/brand';
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -488,7 +489,7 @@ export default function EventReminderGuestList() {
         <body>
           <div class="header">
             <div class="brand">
-              <img class="brand-logo" src="/mashikutechlogo.png" alt="MashikuTech logo" />
+              <img class="brand-logo" src="${logoUrl}" alt="MashikuTech logo" />
               <div>
                 <div class="brand-name">MashikuTech</div>
                 <div class="brand-product">Event Management Solution</div>
@@ -544,7 +545,7 @@ export default function EventReminderGuestList() {
 
           <div class="footer">
             <div class="footer-brand">
-              <img class="footer-logo" src="/mashikutechlogo.png" alt="MashikuTech logo" />
+              <img class="footer-logo" src="${logoUrl}" alt="MashikuTech logo" />
               <div>
                 <div class="footer-text">Powered by Mashiku-Tech — where technology meets celebration.</div>
                 <div class="footer-contact">Phone: 0626779507 | Email: mashikuallen@gmail.com | Location: Dar es Salaam, Tanzania</div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import logoUrl from '../../assets/mashikutech logo.png';
+import { logoUrl } from '../../utils/brand';
 import invitationUrl from '../../assets/login-invitation.svg';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 
@@ -54,7 +54,7 @@ export default function AuthCard({ title, description, backToLogin, children }) 
           <div className="mx-auto w-full max-w-sm">
             <div className="mb-9 flex items-center gap-3">
               <span className="relative size-12 shrink-0 overflow-hidden rounded-full ring-1 ring-slate-200">
-                <img src={logoUrl} alt="" className="absolute -left-[29%] -top-[16%] w-[155%] max-w-none" />
+                <img src={logoUrl} alt="" className="size-full object-contain" />
               </span>
               <span className="text-lg font-semibold tracking-tight text-slate-900">MashikuTech <span className="text-blue-700">eCards</span></span>
             </div>

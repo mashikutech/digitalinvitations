@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import logoUrl from "../assets/mashikutech logo.png";
+import { logoUrl } from './brand';
 
 let emblemPromise;
 
@@ -8,29 +8,7 @@ async function loadEmblem() {
   image.src = logoUrl;
   await image.decode();
 
-  // Isolate the MT emblem above the wordmark in the 1254px source.
-  const emblem = document.createElement("canvas");
-  emblem.width = emblem.height = 320;
-  const ctx = emblem.getContext("2d");
-  ctx.drawImage(image, 286, 178, 710, 710, 0, 0, 320, 320);
-
-  // Remove the white matte, including the blended edges of the colored strokes.
-  const pixels = ctx.getImageData(0, 0, 320, 320);
-  const { data } = pixels;
-  for (let i = 0; i < data.length; i += 4) {
-    const white = Math.min(data[i], data[i + 1], data[i + 2]);
-    const alpha = Math.min(1, (255 - white) / 220);
-    if (white > 235) {
-      data[i + 3] = 0;
-      continue;
-    }
-    for (let c = i; c < i + 3; c++) {
-      data[c] = 255 - (255 - data[c]) / alpha;
-    }
-    data[i + 3] *= alpha;
-  }
-  ctx.putImageData(pixels, 0, 0);
-  return emblem;
+  return image;
 }
 
 // Draw the eCards initials directly so small exports need no font download.
