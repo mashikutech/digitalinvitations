@@ -18,6 +18,7 @@ import ForgotPassword from './components/auth/ForgotPassword';
 import ProtectedRoute from './components/auth/ProtectedRoutes';
 
 import Home from './components/pages/Home';
+import IncomingOrders from './components/pages/IncomingOrders';
 import AllEvents from './components/pages/AllEvents';
 import CreateEvent from './components/pages/CreateEvent';
 import EventDetails from './components/pages/EventDetails';
@@ -133,6 +134,7 @@ function App() {
         <Route path="/newcontract" element={<ProtectedRoute><OwnerRoute><Register /></OwnerRoute></ProtectedRoute>} />
 
         <Route path="/dashboard" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+        <Route path="/orders/:orderId?" element={<ProtectedRoute><IncomingOrders /></ProtectedRoute>} />
         <Route path="/events" element={<ProtectedRoute><AllEvents /></ProtectedRoute>} />
         <Route path="/events/create" element={<ProtectedRoute><CreateEvent /></ProtectedRoute>} />
         <Route path="/viewevents/:id" element={<ProtectedRoute><EventDetails /></ProtectedRoute>} />

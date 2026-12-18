@@ -11,6 +11,8 @@ const viewReminders = { label: "View Reminders", path: "/reminders/view" };
 const contributionReminders = { label: "View Reminders", path: "/contributions/view-reminders" };
 
 const routes = [
+  { path: "/orders", label: "Incoming orders" },
+  { path: "/orders/:orderId", parent: { path: "/orders", label: "Incoming orders" }, label: "Order details" },
   dashboard, events, users, templates, contributions,
   { path: "/subscription", label: "Subscription" },
   { path: "/admin/subscriptions", label: "Subscriptions" },

@@ -1,3 +1,5 @@
+import api from '../../utils/api';
+import { Inbox } from 'lucide-react';
 import useNavigationRoute from "./useNavigationRoute";
 import { useState, useEffect, useRef } from "react";
 import { logoUrl } from '../../utils/brand';
@@ -52,6 +54,22 @@ useEffect(() => {
   }
 }, [setIsExpanded]);
 
+  const [queue, setQueue] = useState(null);
+  useEffect(() => {
+    if (!canViewEvents || (billing && !['Active', 'Exempt'].includes(billing.status))) return;
+    const controller = new AbortController();
+    const refresh = () => api.get('/api/fulfillment/count', { signal: controller.signal })
+      .then(({ data }) => setQueue(data)).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener('fulfillment-change', refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      window.removeEventListener('fulfillment-change', refresh);
+    };
+  }, [canViewEvents, billing]);
+
   const menuItems = [
   // Dashboard
   ...(canViewDashboard ? [{
@@ -68,6 +86,10 @@ useEffect(() => {
       { title: "All Invitations", path: "/events" },
       ...(canAddEvent ? [{ title: "Create Invitation", path: "/events/create" }] : []),
     ].filter(Boolean), // remove empty items
+  }] : []),
+
+  ...(canViewEvents && queue?.enabled ? [{
+    title: 'Incoming orders', icon: <Inbox size={20} />, path: '/orders', count: queue.count,
   }] : []),
 
   ...(canManagePackages ? [{
@@ -210,6 +232,7 @@ useEffect(() => {
             <>
               <span className="shrink-0">{item.icon}</span>
               {isExpanded && <span>{item.title}</span>}
+              {item.count > 0 && <span className={isExpanded ? 'ml-auto rounded-full bg-amber-300 px-2 text-xs font-bold text-slate-900' : 'absolute right-1 top-0 rounded-full bg-amber-300 px-1 text-xs text-slate-900'}>{item.count}</span>}
             </>
           );
           const active = item.children

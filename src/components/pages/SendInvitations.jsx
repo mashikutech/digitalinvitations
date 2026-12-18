@@ -158,7 +158,8 @@ const SendInvitations = () => {
     );
   })
   .map(event => (
-    <option key={event.id} value={event.id}>
+    <option key={event.id} value={event.id} disabled={!!event.integrationOrder && event.integrationOrder.status !== 'APPROVED'}>
+      {event.integrationOrder && event.integrationOrder.status !== 'APPROVED' ? 'Awaiting approval · ' : ''}
       {event.eventName} - {new Date(event.eventDate).toLocaleDateString()}
     </option>
   ))}

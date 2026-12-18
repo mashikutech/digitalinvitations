@@ -109,7 +109,8 @@ const SendInvitationsForAddedGuests = () => {
                   {loadingEvents ? "Loading events..." : "-- Select an Event --"}
                 </option>
                 {availableEvents.map((event) => (
-                  <option key={event.id} value={event.id}>
+                  <option key={event.id} value={event.id} disabled={!!event.integrationOrder && event.integrationOrder.status !== 'APPROVED'}>
+      {event.integrationOrder && event.integrationOrder.status !== 'APPROVED' ? 'Awaiting approval · ' : ''}
                     {event.eventName || event.name || "Untitled Event"}
                     {event.eventDate
                       ? ` - ${new Date(event.eventDate).toLocaleDateString()}`

@@ -140,6 +140,7 @@ export default function EventManager() {
                         <span className="flex items-center gap-1.5">
                           <CalendarDays size={15} />{eventDate ? dateFormat.format(new Date(eventDate + 'T00:00:00')) : 'Date unavailable'}
                         </span>
+                        {event.integrationOrder && <Link className="rounded bg-emerald-50 px-2 text-xs font-semibold leading-5 text-emerald-800" to={`/orders/${event.integrationOrder.id}`}>eMichango ↗</Link>}
                         {event.packagename && <span>{event.packagename}</span>}
                         {location && <span className="flex items-center gap-1.5 [overflow-wrap:anywhere]"><MapPin size={15} className="shrink-0" />{location}</span>}
                       </div>
@@ -156,7 +157,7 @@ export default function EventManager() {
                           <Pencil size={16} />
                         </Link>
                       )}
-                      {canDelete && (
+                      {canDelete && !event.integrationOrder && (
                         <button onClick={() => deleteEvent(event)} aria-label={`Delete ${eventName}`} title="Delete event" className="rounded-lg p-2 text-rose-600 hover:bg-rose-50">
                           <Trash2 size={16} />
                         </button>
