@@ -28,7 +28,10 @@ test('eMichango queue and staff actions reflect the order version and permission
   assert.doesNotMatch(detail({}, false), /Start designing/);
   assert.match(detail({ status: 'DESIGNING' }), /Upload version 1/);
   const designs = [{ version: 2 }, { version: 1 }];
-  assert.match(detail({ status: 'DESIGN_READY', designs }), /Queue version 2 for approval/);
+  assert.match(detail({ status: 'DESIGN_READY', designs }), /Submit version 2 for approval/);
+  const revised = detail({ status: 'CHANGES_REQUESTED', designs: [{ version: 1, revisionNote: 'Please use navy' }] });
+  assert.match(revised, /Please use navy/);
+  assert.match(detail({ status: 'APPROVED', designs: [{ version: 2, approvedAt: '2030-01-31' }] }), /Customer approved version 2/);
   const locked = detail({ status: 'AWAITING_APPROVAL', designs });
   assert.match(locked, /Sending is locked/);
   assert.doesNotMatch(locked, /Upload version|Generate invitations/);

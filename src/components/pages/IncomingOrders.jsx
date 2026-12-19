@@ -17,6 +17,9 @@ const states = {
   DESIGN_READY: ['Preview ready', 'bg-cyan-50 text-cyan-900'],
   AWAITING_APPROVAL: ['Awaiting approval', 'bg-amber-50 text-amber-900'],
   CHANGES_REQUESTED: ['Changes requested', 'bg-rose-50 text-rose-800'],
+  SENT: ['Sent', 'bg-indigo-50 text-indigo-800'],
+  COMPLETED: ['Completed', 'bg-slate-100 text-slate-800'],
+  CANCELLED: ['Cancelled', 'bg-rose-50 text-rose-800'],
   APPROVED: ['Approved', 'bg-emerald-50 text-emerald-800'],
 };
 const money = value => 'TZS ' + value.toLocaleString('en-US');
@@ -107,6 +110,8 @@ function Preview({ path, designs, onReady }) {
 
 export function OrderDetails({ order, refresh, canEdit }) {
   const { event, organizer, designPreferences, designs, status } = order;
+  const { permissions } = usePermissions();
+  const { stats } = order;
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showLatest, setShowLatest] = useState(false);
@@ -136,7 +141,7 @@ export function OrderDetails({ order, refresh, canEdit }) {
         body.append('version', String(version));
       }
       await api.post(path + '/' + action, body);
-      toast.success(action === 'request-approval' ? 'Preview queued for customer approval.' : 'Order updated.');
+      toast.success(action === 'request-approval' ? 'Preview submitted for customer approval.' : 'Order updated.');
       window.dispatchEvent(new Event('fulfillment-change'));
       refresh();
     } catch (err) {
@@ -175,11 +180,23 @@ export function OrderDetails({ order, refresh, canEdit }) {
         </section>
         <section className={panel + ' space-y-3 p-5 text-sm'}>
           <h2 className="text-base font-semibold">Design instructions</h2>
+          {designs.filter(d => d.revisionNote).map(d => <div key={d.version} className="rounded-xl bg-amber-50 p-3 text-amber-950">
+            <p className="font-semibold">Customer feedback · Version {d.version} · {date(d.revisionAt)}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words">{d.revisionNote}</p>
+          </div>)}
           <p className="break-words"><span className="text-slate-500">Colours · </span>{designPreferences?.colors?.join(', ') || 'No preference'}</p>
           <p className="whitespace-pre-wrap break-words">{designPreferences?.instructions || 'No additional instructions.'}</p>
           {event.description && <p className="whitespace-pre-wrap break-words">{event.description}</p>}
           {event.locationUrl?.startsWith('https://') && <a className="text-blue-700 underline" target="_blank" rel="noreferrer" href={event.locationUrl}>View map</a>}
         </section>
+        {stats && <section className={panel + ' space-y-3 p-5 text-sm'}>
+          <h2 className="text-base font-semibold">Invitation activity</h2>
+          <p>{stats.generated} of {stats.cards} cards generated</p>
+          {stats.delivery && <p>{stats.delivery.delivered} delivered · {stats.delivery.pending} pending · {stats.delivery.failed} failed · {stats.delivery.unsent} unsent</p>}
+          {stats.rsvp && <p>RSVP · {stats.rsvp.Accepted} accepted · {stats.rsvp.Declined} declined · {stats.rsvp.Pending} pending</p>}
+          {stats.arrived != null && <p>{stats.arrived} of {stats.seats} guests checked in</p>}
+          <Link className="inline-block font-semibold text-blue-700" to={'/events/reports/' + event.id}>View event reports →</Link>
+        </section>}
       </div>
       <section className={panel + ' min-w-0 space-y-4 p-5'}>
         <h2 className="font-semibold">Invitation preview</h2>
@@ -201,13 +218,20 @@ export function OrderDetails({ order, refresh, canEdit }) {
               </form>
               {status === 'DESIGN_READY' && <div className="space-y-3 border-t border-slate-200 pt-4">
                 <p className="text-sm text-slate-600">Review the latest preview before submitting. This locks the version for customer review.</p>
-                <button className={primary} disabled={!showLatest || busy || !!file} onClick={() => update('request-approval')}>Queue version {version} for approval</button>
+                <button className={primary} disabled={!showLatest || busy || !!file} onClick={() => update('request-approval')}>Submit version {version} for approval</button>
               </div>}
             </>}
             {status === 'AWAITING_APPROVAL' && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-              Version {version} is queued for approval. Customer notification and mobile review are pending. Sending is locked.
+              Version {version} is awaiting customer review in eMichango. Sending is locked.
             </p>}
-            {status === 'APPROVED' && <Link className={primary} to="/invitations/generate">Generate invitations</Link>}
+            {designs[0]?.approvedAt && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
+              Customer approved version {version} on {date(designs[0].approvedAt)}.
+            </p>}
+            {status === 'APPROVED' && <div className="flex flex-wrap gap-2">
+              {hasPermission(permissions, 'invitation_generate') && <Link className={primary} to="/invitations/generate">Generate invitations</Link>}
+              {hasPermission(permissions, 'invitation_send') && stats?.generated === order.totalCards &&
+                <Link className={secondary} to="/invitations/send">Send invitations</Link>}
+            </div>}
           </>}
       </section>
     </div>
@@ -226,11 +250,26 @@ export default function IncomingOrders() {
     document.title = 'Incoming orders - eCards';
     const controller = new AbortController();
     const path = orderId ? base + '/' + encodeURIComponent(orderId) : base;
-    api.get(path, { signal: controller.signal }).then(({ data }) => setResult({ data, orderId, retry }))
-      .catch(err => {
-        if (!controller.signal.aborted) setResult({ error: err.response?.status || 500, orderId, retry });
-      });
-    return () => controller.abort();
+    let timer;
+    async function load(background = false) {
+      try {
+        const { data } = await api.get(path, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setResult({ data, orderId, retry });
+        if (orderId && background) window.dispatchEvent(new Event('fulfillment-change'));
+        // Avoid interrupting an in-progress upload with a background refresh.
+        if (orderId && !['AWAITING_APPROVAL', 'APPROVED', 'SENT'].includes(data.status)) return;
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        if (!background || [401, 403, 404].includes(err.response?.status)) {
+          setResult({ error: err.response?.status || 500, orderId, retry });
+          return;
+        }
+      }
+      timer = setTimeout(() => load(true), 30000);
+    }
+    load();
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [orderId, retry, canView]);
   const current = result?.orderId === orderId && result?.retry === retry ? result : null;
   if ((!loading && !canView) || current?.error === 403) return <Navigate to="/403" replace />;
